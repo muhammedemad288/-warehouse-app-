@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f7f8fa">
+<meta name="theme-color" content="#1f5f9e">
+<meta name="application-name" content="إدارة المخازن">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="المخازن">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
 <title>إدارة المخازن</title>
 <script>
 /**
@@ -202,6 +208,11 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-action]');
 document.getElementById('stockSearch').addEventListener('input',()=>{renderStock();applyLanguage()});document.getElementById('stockStoreFilter').addEventListener('change',()=>{renderStock();applyLanguage()});document.getElementById('stockSourceFilter').addEventListener('change',()=>{renderStock();applyLanguage()});document.getElementById('moveSearch').addEventListener('input',()=>{renderMoves();applyLanguage()});document.getElementById('moveStoreFilter').addEventListener('change',()=>{renderMoves();applyLanguage()});document.getElementById('moveTypeFilter').addEventListener('change',()=>{renderMoves();applyLanguage()});document.getElementById('reportFrom').addEventListener('change',()=>{renderReports();applyLanguage()});document.getElementById('reportTo').addEventListener('change',()=>{renderReports();applyLanguage()});document.getElementById('languageSelect').addEventListener('change',e=>{currentLang=e.target.value;localStorage.setItem('warehouse_app_lang',currentLang);setPage(currentPage)});document.getElementById('authLanguageSelect').addEventListener('change',e=>{currentLang=e.target.value;localStorage.setItem('warehouse_app_lang',currentLang);applyLanguage()});document.getElementById('loginForm').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.currentTarget),button=document.getElementById('loginButton');button.disabled=true;setAuthStatus('جار المزامنة');const {error}=await supabaseClient.auth.signInWithPassword({email:String(fd.get('email')||'').trim(),password:String(fd.get('password')||'')});button.disabled=false;if(error){setAuthStatus('بيانات الدخول غير صحيحة أو الحساب غير مفعل.',true);return}await enterCloudSession()});document.getElementById('logoutButton').addEventListener('click',signOut);window.addEventListener('online',()=>{if(cloudReady)loadCloudData(true)});window.addEventListener('offline',()=>setSyncStatus('اتصال منقطع',true));window.addEventListener('focus',()=>{if(cloudReady)scheduleCloudReload()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cloudReady)scheduleCloudReload()});
 initializeCloud();
 })();
+</script>
+<script>
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}
 </script>
 </body>
 </html>
