@@ -9,3 +9,4 @@ self.addEventListener('fetch', event => {
   if (url.origin === self.location.origin && event.request.method === 'GET') {
     event.respondWith(fetch(event.request));
   }
+});
