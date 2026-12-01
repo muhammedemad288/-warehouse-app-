@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>استعادة كلمة المرور</title>
+<style>
+body{font-family:system-ui,Arial;background:#f5f7fa;color:#222b35;padding:24px;line-height:1.6}
+main{max-width:400px;margin:8vh auto;background:white;padding:24px;border:1px solid #dce3eb;border-radius:16px}
+label{display:block;margin:14px 0 4px}
+input,button{box-sizing:border-box;width:100%;padding:12px;border:1px solid #ccd7e2;border-radius:9px;font:inherit}
+button{background:#2767a8;color:white;border:0;margin-top:18px;cursor:pointer}
+button:disabled{opacity:.6}
+a{display:block;margin-top:18px;color:#2767a8}
+#msg{color:#375c7b}
+.hidden{display:none}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+</head>
+<body>
+<main>
+<h1>استعادة كلمة المرور</h1>
+<p id="msg" role="status" aria-live="polite"></p>
+
+<form id="requestForm">
+<label for="email">البريد الإلكتروني المسجل</label>
+<input id="email" type="email" autocomplete="email" required>
+<button type="submit">إرسال رابط الاستعادة</button>
+</form>
+
+<form id="passwordForm" class="hidden">
+<label for="password">كلمة المرور الجديدة (8 أحرف على الأقل)</label>
+<input id="password" type="password" autocomplete="new-password" minlength="8" required>
+<label for="confirm">تأكيد كلمة المرور الجديدة</label>
+<input id="confirm" type="password" autocomplete="new-password" minlength="8" required>
+<button type="submit">حفظ كلمة المرور</button>
+</form>
+
+<a href="./">العودة لتسجيل الدخول</a>
+</main>
+
+<script>
+const msg=document.getElementById('msg');
+const requestForm=document.getElementById('requestForm');
+const passwordForm=document.getElementById('passwordForm');
+let recovery=false;
+
+if(!window.supabase){
+  msg.textContent='تعذر تحميل الصفحة. تحقق من الإنترنت وأعد المحاولة.';
+  requestForm.classList.add('hidden');
+} else {
+  const client=window.supabase.createClient(
+    'https://ailhqlwfckgumzervopj.supabase.co',
+    'sb_publishable_NloWoNv7QVvuZZjFz4JSUQ_QtrkBCKA'
+  );
+
+  client.auth.onAuthStateChange(event=>{
+    if(event==='PASSWORD_RECOVERY'){
+      recovery=true;
+      requestForm.classList.add('hidden');
+      passwordForm.classList.remove('hidden');
+      msg.textContent='اختر كلمة مرور جديدة لحسابك.';
+    }
+  });
+
+  if(location.hash.includes('error=')){
+    msg.textContent='الرابط غير صالح أو انتهت صلاحيته. اطلب رابطًا جديدًا.';
+  }
+
+  requestForm.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const button=requestForm.querySelector('button');
+    button.disabled=true;
+    msg.textContent='جار إرسال الطلب...';
+    try{
+      const {error}=await client.auth.resetPasswordForEmail(
+        document.getElementById('email').value.trim(),
+        {redirectTo:'https://muhammedemad288.github.io/-warehouse-app-/recovery.html'}
+      );
+      if(error)throw error;
+      msg.textContent='إذا كان الحساب موجودًا، ستصلك رسالة برابط الاستعادة. راجع البريد والرسائل غير المرغوب فيها.';
+    }catch{
+      msg.textContent='تعذر إرسال الطلب. حاول لاحقًا أو تواصل مع المسؤول.';
+    }finally{
+      button.disabled=false;
+    }
+  });
+
+  passwordForm.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const pass=document.getElementById('password').value;
+
+    if(pass!==document.getElementById('confirm').value){
+      msg.textContent='كلمتا المرور غير متطابقتين.';
+      return;
+    }
+
+    const button=passwordForm.querySelector('button');
+    button.disabled=true;
+    msg.textContent='جار حفظ كلمة المرور...';
+
+    try{
+      if(!recovery)throw Error('Invalid recovery session');
+      const {error}=await client.auth.updateUser({password:pass});
+      if(error)throw error;
+      recovery=false;
+      passwordForm.reset();
+      await client.auth.signOut({scope:'local'});
+      passwordForm.classList.add('hidden');
+      history.replaceState(null,'',location.pathname);
+      msg.textContent='تم تغيير كلمة المرور. ارجع وسجّل الدخول بالكلمة الجديدة.';
+    }catch{
+      msg.textContent='تعذر تغيير كلمة المرور. قد يكون الرابط منتهي الصلاحية؛ اطلب رابطًا جديدًا.';
+    }finally{
+      button.disabled=false;
+    }
+  });
+}
+</script>
+</body>
+</html>
