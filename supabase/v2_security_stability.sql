@@ -1,8 +1,4 @@
 begin;
--- Attendance is denied to API users until a separate HR access policy is approved.
-alter table public.workers enable row level security;
-alter table public.daily_attendance enable row level security;
-create index if not exists daily_attendance_worker_code_idx on public.daily_attendance(worker_code);
 alter table public.warehouse_movements add column if not exists created_by uuid;
 alter table public.warehouse_movements add column if not exists request_id uuid;
 create unique index if not exists warehouse_movements_request_uidx on public.warehouse_movements(created_by,request_id) where request_id is not null;
