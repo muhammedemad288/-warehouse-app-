@@ -1,5 +1,5 @@
 const {test,expect}=require('@playwright/test');
-test('V3 live admin and scoped storekeeper workflow',async({browser})=>{
+test('V4 REF WMS real Supabase workflow',async({browser})=>{
  test.setTimeout(240000);
  const ctx=await browser.newContext({serviceWorkers:'block',viewport:{width:1280,height:800}});
  const allowed=new Set(['http://127.0.0.1:8766','https://yddvphitzvqfspfkpmxq.supabase.co']);
@@ -17,7 +17,7 @@ test('V3 live admin and scoped storekeeper workflow',async({browser})=>{
   try{await page.locator('#appShell').waitFor({state:'visible',timeout:3000});return true;}catch{return false;}
  },{timeout:160000,intervals:[5000,5000,5000]}).toBe(true);
  console.log('PASS: real Supabase admin login');
- await expect(page.locator('#v3UserRole')).toHaveText('Admin');await expect(page.locator('#v3Activity .v3-day')).toHaveCount(7);
+ await expect(page).toHaveTitle('REF WMS');await expect(page.locator('.sidebar .brand-mark img')).toBeVisible();await expect(page.locator('#v3UserRole')).toHaveText('Admin');await expect(page.locator('#v3Activity .v3-day')).toHaveCount(7);
  await page.locator('#themeToggle').click();await expect(page.locator('html')).toHaveAttribute('data-theme','dark');await page.locator('#themeToggle').click();
  const code='LIVE-'+process.env.GITHUB_RUN_ID;
  await page.locator('[data-action=item]:visible').first().click();
@@ -36,7 +36,7 @@ test('V3 live admin and scoped storekeeper workflow',async({browser})=>{
  expect((await movement('out',30)).ok()).toBe(true);await expect(page.locator('#mainQty')).toHaveText('70',{timeout:15000});
  const rejected=await movement('out',71);expect(rejected.ok()).toBe(false);expect(await rejected.text()).toContain('INSUFFICIENT_STOCK');await expect(page.locator('#modalForm button[type=submit]')).toBeEnabled();
  await page.locator('#modalForm [data-close]').click();
- await page.locator('[data-page=stock]:visible').first().click();await expect(page.locator('#stockTable tbody tr')).toContainText('70');
+ await page.locator('[data-page=movements]:visible').first().click();await expect(page.locator('#movesTable tbody tr')).toHaveCount(2);await page.locator('#moveSearch').fill(code);await expect(page.locator('#movesTable tbody tr')).toHaveCount(2);await page.locator('[data-page=stock]:visible').first().click();await expect(page.locator('#stockTable tbody tr')).toContainText('70');
  await page.locator('[data-page=reports]:visible').first().click();await expect(page.locator('#departmentItemsReport tbody tr')).toContainText(code);await expect(page.locator('#departmentItemsReport tbody tr')).toContainText('30');
  console.log('PASS: real item creation, receive 100, issue 30, reject 71, dashboard and reports 70');
  await page.locator('#logoutButton').click();await expect(page.locator('#loginForm')).toBeVisible();await expect(page.locator('#appShell')).toBeHidden();expect(errors).toEqual([]);
