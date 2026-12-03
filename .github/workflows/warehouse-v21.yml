@@ -1,0 +1,54 @@
+name: Warehouse V2.1 verification
+on:
+  push:
+    branches: [v2.1-user-permissions]
+    paths: ['index.html','tests/**','supabase/**','.github/workflows/warehouse-v21.yml']
+permissions:
+  contents: read
+jobs:
+  permissions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: warehouse_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: fixture-only
+      PGDATABASE: warehouse_test
+    steps:
+      - uses: actions/checkout@v4
+      - run: psql -X -v ON_ERROR_STOP=1 -f tests/postgres-fixture.sql
+      - run: psql -X -v ON_ERROR_STOP=1 -f supabase/v2_security_stability.sql
+      - run: |
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          create table auth.users(id uuid primary key,email text);
+          insert into auth.users values ('11111111-1111-4111-8111-111111111111','admin@example.invalid'),('22222222-2222-4222-8222-222222222222','main@example.invalid'),('33333333-3333-4333-8333-333333333333','plastic@example.invalid');
+          insert into public.inventory_members values ('11111111-1111-4111-8111-111111111111');
+          SQL
+      - run: psql -X -v ON_ERROR_STOP=1 -f supabase/v21_permissions.sql
+      - run: python3 tests/v21-permissions.py
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false @playwright/test@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/warehouse-http.log 2>&1 &
+          npx playwright test tests/warehouse-smoke.spec.cjs tests/warehouse-flow.spec.cjs --workers=1
