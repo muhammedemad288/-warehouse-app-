@@ -1,0 +1,36 @@
+name: REF WMS branding verification
+on:
+  push:
+    branches: [ref-wms-branding]
+permissions:
+  contents: read
+jobs:
+  brand:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh deploy-pages.sh
+      - run: |
+          python3 - <<'PY'
+          import pathlib,json,struct
+          p=pathlib.Path('dist')
+          m=json.loads((p/'manifest.webmanifest').read_text())
+          assert m['name']==m['short_name']=='REF WMS'
+          for i in m['icons']:
+              b=(p/i['src']).read_bytes()
+              assert b[:8]==bytes.fromhex('89504e470d0a1a0a')
+              assert struct.unpack('>II',b[16:24])==tuple(map(int,i['sizes'].split('x')))
+          s=(p/'index.html').read_text()
+          assert '<title>REF WMS</title>' in s and 'document.title="REF WMS"' in s
+          assert s.count('src="./ref-wms-icon.svg"')>=2
+          print('PASS: manifest, PNG sizes, brand marks, favicon, deploy package')
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false @playwright/test@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory dist >/tmp/brand-http.log 2>&1 &
+          npx playwright test tests/warehouse-smoke.spec.cjs tests/v3-design.spec.cjs --workers=1
