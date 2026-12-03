@@ -2,7 +2,7 @@ name: REF WMS V4 live isolated verification
 on:
   push:
     branches: [v4-ref-wms-release]
-    paths: ['.github/workflows/warehouse-live.yml']
+    paths: ['.github/workflows/warehouse-live.yml', 'e2e-live/warehouse-live.spec.cjs']
   workflow_dispatch:
 permissions:
   contents: read
