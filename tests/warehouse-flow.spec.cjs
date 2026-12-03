@@ -30,7 +30,7 @@ test('isolated UI workflow: auth, item, receive, retry, issue, reports and logou
    if(prior)return send(prior.id);
    const balance=moves.filter(m=>m.code===b.p_code).reduce((n,m)=>n+(m.movement_type==='out'?-1:1)*m.quantity,0);
    if(b.p_type==='out'&&b.p_quantity>balance)return send({message:'INSUFFICIENT_STOCK: '+balance},400);
-   const row={id:randomUUID(),code:b.p_code,store:b.p_store,movement_type:b.p_type,quantity:b.p_quantity,movement_date:b.p_movement_date,department:b.p_department,shift:b.p_shift,request_id:b.p_request_id,created_at:new Date().toISOString()};
+   const row={id:randomUUID(),code:b.p_code,store:b.p_store,movement_type:b.p_type,quantity:b.p_quantity,movement_date:b.p_movement_date,department:b.p_department,shift:b.p_shift,supplier_name:b.p_supplier_name,po_number:b.p_po_number,request_id:b.p_request_id,created_at:new Date().toISOString()};
    moves.push(row);
    if(failOnce){failOnce=false;return send({message:'simulated lost response'},503);}
    return send(row.id);
@@ -64,3 +64,38 @@ test('isolated UI workflow: auth, item, receive, retry, issue, reports and logou
  await page.locator('#logoutButton').click();await expect(page.locator('#loginForm')).toBeVisible();await expect(page.locator('#appShell')).toBeHidden();expect(errors).toEqual([]);
  await ctx.close();
 });
+
+for (const scope of ['main','plastic','all']) {
+ test('storekeeper can issue only within '+scope,async({browser})=>{
+  const ctx=await browser.newContext({serviceWorkers:'block',viewport:{width:1280,height:800}});
+  const user={id:'22222222-2222-4222-8222-222222222222',aud:'authenticated',role:'authenticated',email:'fixture@example.invalid',app_metadata:{},user_metadata:{},created_at:new Date().toISOString()};
+  const enc=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
+  const jwt=enc({alg:'HS256',typ:'JWT'})+'.'+enc({sub:user.id,aud:'authenticated',role:'authenticated',exp:Math.floor(Date.now()/1000)+3600})+'.Zml4dHVyZQ';
+  await ctx.routeWebSocket('**/*',ws=>ws.close());
+  await ctx.route('**/*',async route=>{
+   const req=route.request(),u=new URL(req.url());
+   if(u.origin==='http://127.0.0.1:8765')return route.continue();
+   if(u.hostname!=='ailhqlwfckgumzervopj.supabase.co')return route.abort();
+   const send=body=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(body),headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,OPTIONS'}});
+   if(req.method()==='OPTIONS')return send({});
+   if(u.pathname==='/auth/v1/token')return send({access_token:jwt,refresh_token:'fixture',token_type:'bearer',expires_in:3600,user});
+   if(u.pathname==='/rest/v1/rpc/my_warehouse_access')return send({role:'storekeeper',scope});
+   if(u.pathname==='/rest/v1/warehouse_items')return send(['main','plastic'].filter(x=>scope==='all'||x===scope).map(x=>({code:x,name_ar:x,name_en:x,source:x==='main'?'local':'internal',store:x,unit:'count'})));
+   if(u.pathname==='/rest/v1/warehouse_movements')return send([]);
+   return route.abort();
+  });
+  const page=await ctx.newPage();
+  await page.goto('http://127.0.0.1:8765/index.html');
+  await page.locator('#authLanguageSelect').selectOption('en');
+  await page.locator('#loginEmail').fill(user.email);await page.locator('#loginPassword').fill('fixture-only');await page.locator('#loginButton').click();
+  await expect(page.locator('#appShell')).toBeVisible();
+  await expect(page.locator('[data-action=item]:visible')).toHaveCount(0);
+  await expect(page.locator('[data-action=users]:visible')).toHaveCount(0);
+  await page.locator('[data-action=movement]:visible').first().click();
+  await expect(page.locator('#moveType option')).toHaveCount(1);
+  await expect(page.locator('#moveType')).toHaveValue('out');
+  expect(await page.locator('#moveStore option').evaluateAll(options=>options.map(o=>o.value))).toEqual(scope==='all'?['plastic','main']:[scope]);
+  await expect(page.locator('#supplierField')).toBeHidden();await expect(page.locator('#poField')).toBeHidden();
+  await ctx.close();
+ });
+}
