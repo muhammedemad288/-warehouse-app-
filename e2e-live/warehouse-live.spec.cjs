@@ -23,9 +23,11 @@ test('V4 REF WMS real Supabase workflow',async({browser})=>{
  await page.locator('[data-action=item]:visible').first().click();
  await page.locator('#itemCode').fill(code);await page.locator('#itemNameAr').fill('صنف اختبار');await page.locator('#itemNameEn').fill('Live test part');await page.locator('#itemSource').selectOption('local');
  await page.locator('#modalForm button[type=submit]').click();await expect(page.locator('#modalForm')).toHaveCount(0,{timeout:15000});
+ await page.locator('[data-page=stock]:visible').first().click();await page.locator('#stockSearch').fill(code);await expect(page.locator('#stockTable tbody tr').filter({hasText:code})).toHaveCount(1,{timeout:20000});
+ console.log('PASS: real item persisted and catalog synchronized');
  async function movement(type,qty){
   await page.locator('[data-action=movement]:visible').first().click();
-  await page.locator('#moveStore').selectOption('main');await page.locator('#moveType').selectOption(type);await page.locator('#moveItemSearch').fill(code);await page.locator('#moveItem').selectOption(code);await page.locator('#moveQty').fill(String(qty));
+  await expect(page.locator('#moveStore')).toBeVisible({timeout:10000});await page.locator('#moveStore').selectOption('main');await page.locator('#moveType').selectOption(type);await page.locator('#moveItemSearch').fill(code);await page.locator('#moveItem').selectOption(code);await page.locator('#moveQty').fill(String(qty));
   if(type==='out')await page.locator('#moveDepartment').selectOption({index:1});
   if(type==='in'){await page.locator('#moveSupplier').fill('CI Supplier');await page.locator('#movePO').fill('PO-CI-001');}
   const response=page.waitForResponse(r=>r.url().includes('/rpc/record_warehouse_movement_v21')&&r.request().method()==='POST');
@@ -34,6 +36,7 @@ test('V4 REF WMS real Supabase workflow',async({browser})=>{
  }
  expect((await movement('in',100)).ok()).toBe(true);
  expect((await movement('out',30)).ok()).toBe(true);
+ await page.locator('[data-page=stock]:visible').first().click();await expect(page.locator('#stockTable tbody tr').filter({hasText:code})).toContainText('70',{timeout:15000});
  const rejected=await movement('out',71);expect(rejected.ok()).toBe(false);expect(await rejected.text()).toContain('INSUFFICIENT_STOCK');await expect(page.locator('#modalForm button[type=submit]')).toBeEnabled();
  await page.locator('#modalForm [data-close]').click();
  await page.locator('[data-page=movements]:visible').first().click();await page.locator('#moveSearch').fill(code);await expect(page.locator('#movesTable tbody tr')).toHaveCount(2);await page.locator('[data-page=stock]:visible').first().click();await page.locator('#stockSearch').fill(code);await expect(page.locator('#stockTable tbody tr').filter({hasText:code})).toContainText('70');
@@ -57,6 +60,6 @@ test('V4 REF WMS real Supabase workflow',async({browser})=>{
  await page.locator('#loginEmail').fill(process.env.TEST_KEEPER_EMAIL);await page.locator('#loginPassword').fill(process.env.TEST_PASSWORD);await page.locator('#loginButton').click();await expect(page.locator('#appShell')).toBeVisible({timeout:15000});
  await expect(page.locator('#v3UserRole')).toHaveText('Storekeeper');await expect(page.locator('[data-action=item]:visible')).toHaveCount(0);await expect(page.locator('[data-action=users]:visible')).toHaveCount(0);
  await page.locator('[data-action=movement]:visible').first().click();await expect(page.locator('#moveStore option')).toHaveCount(1);await expect(page.locator('#moveStore')).toHaveValue('main');await expect(page.locator('#moveType option')).toHaveCount(1);await expect(page.locator('#moveType')).toHaveValue('out');await page.locator('#modalForm [data-close]').click();
- expect((await movement('out',10)).ok()).toBe(true);await excel('keeper');await page.locator('#logoutButton').click();await expect(page.locator('#loginForm')).toBeVisible();expect(errors).toEqual([]);console.log('PASS: real scoped storekeeper, only issue, balance 60 and logout');
+ expect((await movement('out',10)).ok()).toBe(true);await expect(page.locator('#modalForm')).toHaveCount(0,{timeout:15000});await excel('keeper');await page.locator('#logoutButton').click();await expect(page.locator('#loginForm')).toBeVisible();expect(errors).toEqual([]);console.log('PASS: real scoped storekeeper, only issue, balance 60 and logout');
  await ctx.close();
 });
