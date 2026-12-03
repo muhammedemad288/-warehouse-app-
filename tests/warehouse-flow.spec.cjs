@@ -17,13 +17,13 @@ test('isolated UI workflow: auth, item, receive, retry, issue, reports and logou
   if(method==='OPTIONS')return send({});
   if(p==='/auth/v1/token')return send({access_token:jwt,refresh_token:'fixture',token_type:'bearer',expires_in:3600,user});
   if(p==='/auth/v1/logout')return send({});
-  if(p==='/rest/v1/rpc/is_inventory_member')return send(member);
+  if(p==='/rest/v1/rpc/my_warehouse_access')return send(member?{role:'admin',scope:'all'}:null);
   if(p==='/rest/v1/warehouse_items'){
    if(method==='POST'){items.push(req.postDataJSON());return send({},201);}
    return send(items);
   }
   if(p==='/rest/v1/warehouse_movements')return send(moves);
-  if(p==='/rest/v1/rpc/record_warehouse_movement_v2'){
+  if(p==='/rest/v1/rpc/record_warehouse_movement_v21'){
    const b=req.postDataJSON();requests.push(b);
    if(!b.p_request_id)return send({message:'REQUEST_ID_REQUIRED'},400);
    const prior=moves.find(m=>m.request_id===b.p_request_id);
@@ -49,12 +49,13 @@ test('isolated UI workflow: auth, item, receive, retry, issue, reports and logou
   await page.locator('[data-action=movement]:visible').first().click();
   await page.locator('#moveStore').selectOption('main');await page.locator('#moveType').selectOption(type);await page.locator('#moveItem').selectOption('TEST-001');await page.locator('#moveQty').fill(String(qty));
   if(type==='out')await page.locator('#moveDepartment').selectOption({index:1});
+  if(type==='in'){await page.locator('#moveSupplier').fill('Supplier A');await page.locator('#movePO').fill('PO-001');}
   await page.locator('#modalForm button[type=submit]').click();
  }
  await movement('in',100);
  await expect.poll(()=>requests.length).toBe(1);await expect(page.locator('#modalForm button[type=submit]')).toBeEnabled();
  await page.locator('#modalForm button[type=submit]').click();await expect(page.locator('#modalForm')).toHaveCount(0);await expect(page.locator('#mainQty')).toHaveText('100');
- expect(requests[0].p_request_id).toBe(requests[1].p_request_id);expect(moves).toHaveLength(1);
+ expect(requests[0].p_request_id).toBe(requests[1].p_request_id);expect(requests[0].p_supplier_name).toBe('Supplier A');expect(requests[0].p_po_number).toBe('PO-001');expect(moves).toHaveLength(1);
  await movement('out',30);await expect(page.locator('#modalForm')).toHaveCount(0);await expect(page.locator('#mainQty')).toHaveText('70');
  await movement('out',71);await expect.poll(()=>requests.length).toBe(4);await expect(page.locator('#modalForm')).toBeVisible();await expect(page.locator('#modalForm button[type=submit]')).toBeEnabled();expect(moves).toHaveLength(2);
  await page.locator('#modalForm [data-close]').click();
