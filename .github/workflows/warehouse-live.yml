@@ -9,42 +9,30 @@ permissions:
 jobs:
   live:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 8
+    env:
+      TEST_EMAIL: admin-test@example.com
+      TEST_KEEPER_EMAIL: keeper-test@example.com
+      TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-save --package-lock=false @playwright/test@1.56.1 bcryptjs@3.0.2
-      - name: Generate ephemeral test password and one-way provisioning hash
-        id: account
-        run: |
-          node <<'NODE'
-          const fs=require('node:fs'),crypto=require('node:crypto'),bcrypt=require('bcryptjs');
-          const password=crypto.randomBytes(32).toString('base64url');
-          console.log('::add-mask::'+password);
-          const hash=bcrypt.hashSync(password,10);
-          fs.appendFileSync(process.env.GITHUB_ENV,'TEST_PASSWORD='+password+'\nTEST_EMAIL=warehouse-ci-'+process.env.GITHUB_RUN_ID+'@example.com\n');
-          fs.appendFileSync(process.env.GITHUB_OUTPUT,'artifact=auth-hash-'+Buffer.from(hash).toString('base64url')+'\n');
-          fs.writeFileSync('/tmp/provisioning.txt','Random password hash for disposable account; no plaintext credentials.');
-          NODE
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ steps.account.outputs.artifact }}
-          path: /tmp/provisioning.txt
-          retention-days: 1
+      - run: npm install --no-save --package-lock=false @playwright/test@1.56.1 
       - run: npx playwright install --with-deps chromium
-      - name: Wait for isolated accounts to be provisioned
+      - name: Verify both existing test accounts
         run: |
           node <<'NODE'
           const url='https://yddvphitzvqfspfkpmxq.supabase.co';
           const key='sb_publishable_RTwlCgrGHkJ1k0qSKDibPg_FVBzlOZK';
           (async()=>{
-            for(let attempt=0;attempt<36;attempt++){
+            for(let attempt=0;attempt<2;attempt++){
+              if(!process.env.TEST_PASSWORD)throw Error('TEST_PASSWORD secret missing');
               let ready=true;
-              for(const email of [process.env.TEST_EMAIL,process.env.TEST_EMAIL.replace('@','-keeper@')]){
+              for(const email of [process.env.TEST_EMAIL,process.env.TEST_KEEPER_EMAIL]){
                 const r=await fetch(url+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({email,password:process.env.TEST_PASSWORD})});
-                if(!r.ok){ready=false;break;}
+                if(!r.ok){console.log('Authentication HTTP status: '+r.status);ready=false;break;}
                 const body=await r.json();
                 const access=await fetch(url+'/rest/v1/rpc/my_warehouse_access',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+body.access_token,'Content-Type':'application/json'},body:'{}'});
                 if(!access.ok||!(await access.json())?.role){ready=false;break;}
@@ -52,7 +40,7 @@ jobs:
               if(ready){console.log('PASS: both disposable accounts authenticated and assigned warehouse roles');return;}
               await new Promise(r=>setTimeout(r,5000));
             }
-            throw Error('Test account provisioning not completed; browser not started');
+            throw Error('Test account authentication failed; browser not started');
           })().catch(e=>{console.error(e.message);process.exit(1)});
           NODE
       - name: Run browser on test project only
@@ -68,3 +56,16 @@ jobs:
           python3 -m http.server 8766 --bind 127.0.0.1 --directory /tmp/warehouse-live >/tmp/live-http.log 2>&1 &
           cp recovery-link.js ref-wms-icon.svg ref-wms-xlsx.js /tmp/warehouse-live/
           npx playwright test e2e-live/warehouse-live.spec.cjs --workers=1
+      - run: pip install openpyxl==3.1.5
+      - name: Verify downloaded Excel contents
+        run: |
+          python3 - <<'PY'
+          import os,openpyxl
+          code='LIVE-'+os.environ['GITHUB_RUN_ID']+'-'+os.environ['GITHUB_RUN_ATTEMPT']
+          for role,balance,sheets in [('admin',70,['Total Stock','Main Warehouse','Plastic Warehouse']),('keeper',60,['Total Stock','Main Warehouse'])]:
+              w=openpyxl.load_workbook('/tmp/ref-wms-'+role+'.xlsx')
+              assert w.sheetnames==sheets
+              rows=[r for r in w['Total Stock'].iter_rows(min_row=5,values_only=True) if r[0]==code]
+              assert len(rows)==1 and rows[0][10]==balance and rows[0][8]==100 and rows[0][9]==100-balance
+              print('PASS: '+role+' downloaded workbook, correct sheets and ledger balance '+str(balance))
+          PY
