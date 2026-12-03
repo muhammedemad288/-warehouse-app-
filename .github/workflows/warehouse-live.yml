@@ -9,7 +9,7 @@ permissions:
 jobs:
   live:
     runs-on: ubuntu-24.04
-    timeout-minutes: 7
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,6 +34,27 @@ jobs:
           path: /tmp/provisioning.txt
           retention-days: 1
       - run: npx playwright install --with-deps chromium
+      - name: Wait for isolated accounts to be provisioned
+        run: |
+          node <<'NODE'
+          const url='https://yddvphitzvqfspfkpmxq.supabase.co';
+          const key='sb_publishable_RTwlCgrGHkJ1k0qSKDibPg_FVBzlOZK';
+          (async()=>{
+            for(let attempt=0;attempt<36;attempt++){
+              let ready=true;
+              for(const email of [process.env.TEST_EMAIL,process.env.TEST_EMAIL.replace('@','-keeper@')]){
+                const r=await fetch(url+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({email,password:process.env.TEST_PASSWORD})});
+                if(!r.ok){ready=false;break;}
+                const body=await r.json();
+                const access=await fetch(url+'/rest/v1/rpc/my_warehouse_access',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+body.access_token,'Content-Type':'application/json'},body:'{}'});
+                if(!access.ok||!(await access.json())?.role){ready=false;break;}
+              }
+              if(ready){console.log('PASS: both disposable accounts authenticated and assigned warehouse roles');return;}
+              await new Promise(r=>setTimeout(r,5000));
+            }
+            throw Error('Test account provisioning not completed; browser not started');
+          })().catch(e=>{console.error(e.message);process.exit(1)});
+          NODE
       - name: Run browser on test project only
         run: |
           mkdir -p /tmp/warehouse-live
