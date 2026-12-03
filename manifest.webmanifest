@@ -1,23 +1,23 @@
 {
   "id": "./",
-  "name": "إدارة المخازن",
-  "short_name": "المخازن",
-  "lang": "ar",
-  "dir": "rtl",
+  "name": "REF WMS",
+  "short_name": "REF WMS",
+  "lang": "en",
+  "dir": "ltr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f7f8fa",
-  "theme_color": "#1f5f9e",
+  "theme_color": "#08254B",
   "icons": [
     {
-      "src": "./icon-192.png",
+      "src": "./ref-wms-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icon-512.png",
+      "src": "./ref-wms-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
