@@ -1,0 +1,65 @@
+const {test,expect}=require('@playwright/test');
+const {randomUUID}=require('node:crypto');
+test('isolated UI workflow: auth, item, receive, retry, issue, reports and logout',async({browser})=>{
+ const ctx=await browser.newContext({serviceWorkers:'block',viewport:{width:1280,height:800}});
+ const items=[],moves=[],requests=[];
+ let member=true, failOnce=true;
+ const user={id:'11111111-1111-4111-8111-111111111111',aud:'authenticated',role:'authenticated',email:'fixture@example.invalid',app_metadata:{},user_metadata:{},created_at:new Date().toISOString()};
+ const enc=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
+ const jwt=enc({alg:'HS256',typ:'JWT'})+'.'+enc({sub:user.id,aud:'authenticated',role:'authenticated',exp:Math.floor(Date.now()/1000)+3600})+'.Zml4dHVyZQ';
+ await ctx.routeWebSocket('**/*',ws=>ws.close());
+ await ctx.route('**/*',async route=>{
+  const req=route.request(),u=new URL(req.url()),p=u.pathname,method=req.method();
+  if(u.origin==='http://127.0.0.1:8765')return route.continue();
+  // Every external request is intercepted: no production credentials or writes.
+  if(u.hostname!=='ailhqlwfckgumzervopj.supabase.co')return route.abort();
+  const send=(body,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body),headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-expose-headers':'content-range'}});
+  if(method==='OPTIONS')return send({});
+  if(p==='/auth/v1/token')return send({access_token:jwt,refresh_token:'fixture',token_type:'bearer',expires_in:3600,user});
+  if(p==='/auth/v1/logout')return send({});
+  if(p==='/rest/v1/rpc/is_inventory_member')return send(member);
+  if(p==='/rest/v1/warehouse_items'){
+   if(method==='POST'){items.push(req.postDataJSON());return send({},201);}
+   return send(items);
+  }
+  if(p==='/rest/v1/warehouse_movements')return send(moves);
+  if(p==='/rest/v1/rpc/record_warehouse_movement_v2'){
+   const b=req.postDataJSON();requests.push(b);
+   if(!b.p_request_id)return send({message:'REQUEST_ID_REQUIRED'},400);
+   const prior=moves.find(m=>m.request_id===b.p_request_id);
+   if(prior)return send(prior.id);
+   const balance=moves.filter(m=>m.code===b.p_code).reduce((n,m)=>n+(m.movement_type==='out'?-1:1)*m.quantity,0);
+   if(b.p_type==='out'&&b.p_quantity>balance)return send({message:'INSUFFICIENT_STOCK: '+balance},400);
+   const row={id:randomUUID(),code:b.p_code,store:b.p_store,movement_type:b.p_type,quantity:b.p_quantity,movement_date:b.p_movement_date,department:b.p_department,shift:b.p_shift,request_id:b.p_request_id,created_at:new Date().toISOString()};
+   moves.push(row);
+   if(failOnce){failOnce=false;return send({message:'simulated lost response'},503);}
+   return send(row.id);
+  }
+  return route.abort();
+ });
+ const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('http://127.0.0.1:8765/index.html');
+ await page.locator('#authLanguageSelect').selectOption('en');
+ await page.locator('#loginEmail').fill(user.email);await page.locator('#loginPassword').fill('fixture-only');await page.locator('#loginButton').click();
+ await expect(page.locator('#appShell')).toBeVisible();
+ await page.locator('[data-action=item]:visible').first().click();
+ await page.locator('#itemCode').fill('TEST-001');await page.locator('#itemNameAr').fill('صنف اختبار');await page.locator('#itemNameEn').fill('Test part');await page.locator('#itemSource').selectOption('local');
+ await page.locator('#modalForm button[type=submit]').click();await expect(page.locator('#modalForm')).toHaveCount(0);await expect(page.locator('#statAllItems')).toHaveText('1');
+ async function movement(type,qty){
+  await page.locator('[data-action=movement]:visible').first().click();
+  await page.locator('#moveStore').selectOption('main');await page.locator('#moveType').selectOption(type);await page.locator('#moveItem').selectOption('TEST-001');await page.locator('#moveQty').fill(String(qty));
+  if(type==='out')await page.locator('#moveDepartment').selectOption({index:1});
+  await page.locator('#modalForm button[type=submit]').click();
+ }
+ await movement('in',100);
+ await expect.poll(()=>requests.length).toBe(1);await expect(page.locator('#modalForm button[type=submit]')).toBeEnabled();
+ await page.locator('#modalForm button[type=submit]').click();await expect(page.locator('#modalForm')).toHaveCount(0);await expect(page.locator('#mainQty')).toHaveText('100');
+ expect(requests[0].p_request_id).toBe(requests[1].p_request_id);expect(moves).toHaveLength(1);
+ await movement('out',30);await expect(page.locator('#modalForm')).toHaveCount(0);await expect(page.locator('#mainQty')).toHaveText('70');
+ await movement('out',71);await expect.poll(()=>requests.length).toBe(4);await expect(page.locator('#modalForm')).toBeVisible();await expect(page.locator('#modalForm button[type=submit]')).toBeEnabled();expect(moves).toHaveLength(2);
+ await page.locator('#modalForm [data-close]').click();
+ await page.locator('[data-page=stock]:visible').first().click();await expect(page.locator('#stockTable tbody tr')).toContainText('70');
+ await page.locator('[data-page=reports]:visible').first().click();await expect(page.locator('#departmentItemsReport tbody tr')).toContainText('TEST-001');await expect(page.locator('#departmentItemsReport tbody tr')).toContainText('30');
+ await page.locator('#logoutButton').click();await expect(page.locator('#loginForm')).toBeVisible();await expect(page.locator('#appShell')).toBeHidden();expect(errors).toEqual([]);
+ await ctx.close();
+});
