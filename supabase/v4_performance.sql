@@ -10,7 +10,10 @@ create table public.warehouse_stock_balances(
 alter table public.warehouse_stock_balances enable row level security;
 revoke all on public.warehouse_stock_balances from public,anon,authenticated;
 grant select on public.warehouse_stock_balances to authenticated;
-create policy warehouse_balance_scoped_read on public.warehouse_stock_balances for select to authenticated using(public.warehouse_access(store,false));
+create policy warehouse_balance_scoped_read on public.warehouse_stock_balances for select to authenticated using(((store='main' and (select public.warehouse_access('main',false))) or (store='plastic' and (select public.warehouse_access('plastic',false)))));
+-- Evaluate authorization once per store per statement, not once per ledger row.
+alter policy scoped_items_read on public.warehouse_items using(((store='main' and (select public.warehouse_access('main',false))) or (store='plastic' and (select public.warehouse_access('plastic',false)))));
+alter policy scoped_movements_read on public.warehouse_movements using(((store='main' and (select public.warehouse_access('main',false))) or (store='plastic' and (select public.warehouse_access('plastic',false)))));
 insert into public.warehouse_stock_balances(code,store,quantity)
 select code,store,sum(case when movement_type='out' then -quantity else quantity end)
 from public.warehouse_movements group by code,store;
@@ -36,6 +39,7 @@ revoke all on function warehouse_private.update_stock_balance() from public,anon
 create trigger warehouse_v4_balance_delta after insert or update or delete on public.warehouse_movements for each row execute function warehouse_private.update_stock_balance();
 create index warehouse_v4_movement_order on public.warehouse_movements(created_at desc,id desc);
 create index warehouse_v4_store_movement_order on public.warehouse_movements(store,created_at desc,id desc);
+create index warehouse_v4_code_movement_order on public.warehouse_movements(code,created_at desc,id desc);
 -- All read RPCs use caller privileges and existing RLS.
 create function public.warehouse_v4_overview(p_today date,p_catalog boolean default true) returns jsonb
 language sql stable security invoker set search_path='' as $$
@@ -48,18 +52,21 @@ language sql stable security invoker set search_path='' as $$
  );
 $$;
 create function public.warehouse_v4_movements(p_store text default 'all',p_type text default 'all',p_query text default '',p_before_created timestamptz default null,p_before_id uuid default null,p_limit integer default 100) returns jsonb
-language sql stable security invoker set search_path='' as $$
- select coalesce(jsonb_agg(to_jsonb(r) order by r.created_at desc,r.id desc),'[]'::jsonb)
- from (
- select m.* from public.warehouse_movements m join public.warehouse_items i on i.code=m.code and i.store=m.store
- where (p_store='all' or m.store=p_store)
- and (p_type='all' or m.movement_type=p_type)
- and (p_before_created is null or (m.created_at,m.id)<(p_before_created,p_before_id))
- and (coalesce(p_query,'')='' or strpos(lower(concat_ws(' ',m.code,i.name_ar,i.name_en,i.name_zh,m.department,m.supplier_name,m.po_number,m.store,case m.store when 'main' then 'المخزن الرئيسي' else 'مخزن البلاستيك' end)),lower(left(p_query,200)))>0)
- order by m.created_at desc,m.id desc
- limit least(greatest(coalesce(p_limit,100),1),1000)
- )r;
-$$;
+language plpgsql stable security invoker set search_path='' as $$
+declare exact_code text; result jsonb; needle text:=lower(left(trim(coalesce(p_query,'')),200));
+begin
+ if needle<>'' then
+ select i.code into exact_code from public.warehouse_items i where lower(i.code)=needle and (p_store='all' or i.store=p_store) limit 1;
+ end if;
+ if exact_code is not null then
+ select coalesce(jsonb_agg(to_jsonb(r) order by r.created_at desc,r.id desc),'[]'::jsonb) into result
+ from (select m.* from public.warehouse_movements m where m.code=exact_code and (p_store='all' or m.store=p_store) and (p_type='all' or m.movement_type=p_type) and (p_before_created is null or (m.created_at,m.id)<(p_before_created,p_before_id)) order by m.created_at desc,m.id desc limit least(greatest(coalesce(p_limit,100),1),1000))r;
+ else
+ select coalesce(jsonb_agg(to_jsonb(r) order by r.created_at desc,r.id desc),'[]'::jsonb) into result
+ from (select m.* from public.warehouse_movements m join public.warehouse_items i on i.code=m.code and i.store=m.store where (p_store='all' or m.store=p_store) and (p_type='all' or m.movement_type=p_type) and (p_before_created is null or (m.created_at,m.id)<(p_before_created,p_before_id)) and (needle='' or strpos(lower(concat_ws(' ',m.code,i.name_ar,i.name_en,i.name_zh,m.department,m.supplier_name,m.po_number,m.store,case m.store when 'main' then 'المخزن الرئيسي' else 'مخزن البلاستيك' end)),needle)>0) order by m.created_at desc,m.id desc limit least(greatest(coalesce(p_limit,100),1),1000))r;
+ end if;
+ return result;
+end $$;
 create function public.warehouse_v4_reports(p_from date default null,p_to date default null,p_offset integer default 0,p_limit integer default 100) returns jsonb
 language sql stable security invoker set search_path='' as $$
  with totals as materialized (
