@@ -42,6 +42,9 @@ test('isolated UI workflow: auth, item, receive, retry, issue, reports and logou
  await page.locator('#authLanguageSelect').selectOption('en');
  await page.locator('#loginEmail').fill(user.email);await page.locator('#loginPassword').fill('fixture-only');await page.locator('#loginButton').click();
  await expect(page.locator('#appShell')).toBeVisible();
+ await expect(page.locator('#v3Activity .v3-day')).toHaveCount(7);await expect(page.locator('#v3UserRole')).toHaveText('Admin');
+ await page.locator('#themeToggle').click();await expect(page.locator('html')).toHaveAttribute('data-theme','dark');await page.locator('#themeToggle').click();await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+ await page.locator('#sidebarToggle').click();await expect(page.locator('html')).toHaveClass(/v3-collapsed/);await page.locator('#sidebarToggle').click();await expect(page.locator('html')).not.toHaveClass(/v3-collapsed/);
  await page.locator('[data-action=item]:visible').first().click();
  await page.locator('#itemCode').fill('TEST-001');await page.locator('#itemNameAr').fill('صنف اختبار');await page.locator('#itemNameEn').fill('Test part');await page.locator('#itemSource').selectOption('local');
  await page.locator('#modalForm button[type=submit]').click();await expect(page.locator('#modalForm')).toHaveCount(0);await expect(page.locator('#statAllItems')).toHaveText('1');
@@ -56,7 +59,7 @@ test('isolated UI workflow: auth, item, receive, retry, issue, reports and logou
  await expect.poll(()=>requests.length).toBe(1);await expect(page.locator('#modalForm button[type=submit]')).toBeEnabled();
  await page.locator('#modalForm button[type=submit]').click();await expect(page.locator('#modalForm')).toHaveCount(0);await expect(page.locator('#mainQty')).toHaveText('100');
  expect(requests[0].p_request_id).toBe(requests[1].p_request_id);expect(requests[0].p_supplier_name).toBe('Supplier A');expect(requests[0].p_po_number).toBe('PO-001');expect(moves).toHaveLength(1);
- await movement('out',30);await expect(page.locator('#modalForm')).toHaveCount(0);await expect(page.locator('#mainQty')).toHaveText('70');
+ await movement('out',30);await expect(page.locator('#modalForm')).toHaveCount(0);await expect(page.locator('#mainQty')).toHaveText('70');await expect(page.locator('#v3Activity .v3-bar.out').last()).toHaveAttribute('title',/: 1$/);
  await movement('out',71);await expect.poll(()=>requests.length).toBe(4);await expect(page.locator('#modalForm')).toBeVisible();await expect(page.locator('#modalForm button[type=submit]')).toBeEnabled();expect(moves).toHaveLength(2);
  await page.locator('#modalForm [data-close]').click();
  await page.locator('[data-page=stock]:visible').first().click();await expect(page.locator('#stockTable tbody tr')).toContainText('70');
@@ -67,7 +70,7 @@ test('isolated UI workflow: auth, item, receive, retry, issue, reports and logou
 
 for (const scope of ['main','plastic','all']) {
  test('storekeeper can issue only within '+scope,async({browser})=>{
-  const ctx=await browser.newContext({serviceWorkers:'block',viewport:{width:1280,height:800}});
+  const ctx=await browser.newContext({serviceWorkers:'block',viewport:scope==='plastic'?{width:390,height:844}:{width:1280,height:800}});
   const user={id:'22222222-2222-4222-8222-222222222222',aud:'authenticated',role:'authenticated',email:'fixture@example.invalid',app_metadata:{},user_metadata:{},created_at:new Date().toISOString()};
   const enc=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
   const jwt=enc({alg:'HS256',typ:'JWT'})+'.'+enc({sub:user.id,aud:'authenticated',role:'authenticated',exp:Math.floor(Date.now()/1000)+3600})+'.Zml4dHVyZQ';
@@ -89,7 +92,7 @@ for (const scope of ['main','plastic','all']) {
   await page.locator('#authLanguageSelect').selectOption('en');
   await page.locator('#loginEmail').fill(user.email);await page.locator('#loginPassword').fill('fixture-only');await page.locator('#loginButton').click();
   await expect(page.locator('#appShell')).toBeVisible();
-  await expect(page.locator('[data-action=item]:visible')).toHaveCount(0);
+  await expect(page.locator('[data-action=item]:visible')).toHaveCount(0);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   await expect(page.locator('[data-action=users]:visible')).toHaveCount(0);
   await page.locator('[data-action=movement]:visible').first().click();
   await expect(page.locator('#moveType option')).toHaveCount(1);
