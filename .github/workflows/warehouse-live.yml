@@ -1,0 +1,48 @@
+name: Warehouse V2 live isolated verification
+on:
+  push:
+    branches: [v2-security-stability]
+    paths: ['.github/workflows/warehouse-live.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false @playwright/test@1.56.1 bcryptjs@3.0.2
+      - name: Generate ephemeral test password and one-way provisioning hash
+        id: account
+        run: |
+          node <<'NODE'
+          const fs=require('node:fs'),crypto=require('node:crypto'),bcrypt=require('bcryptjs');
+          const password=crypto.randomBytes(32).toString('base64url');
+          console.log('::add-mask::'+password);
+          const hash=bcrypt.hashSync(password,10);
+          fs.appendFileSync(process.env.GITHUB_ENV,'TEST_PASSWORD='+password+'\nTEST_EMAIL=warehouse-ci-'+process.env.GITHUB_RUN_ID+'@example.com\n');
+          fs.appendFileSync(process.env.GITHUB_OUTPUT,'artifact=auth-hash-'+Buffer.from(hash).toString('base64url')+'\n');
+          fs.writeFileSync('/tmp/provisioning.txt','Random password hash for disposable account; no plaintext credentials.');
+          NODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.account.outputs.artifact }}
+          path: /tmp/provisioning.txt
+          retention-days: 1
+      - run: npx playwright install --with-deps chromium
+      - name: Run browser on test project only
+        run: |
+          mkdir -p /tmp/warehouse-live
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path('index.html').read_text()
+          s=s.replace("https://ailhqlwfckgumzervopj.supabase.co","https://yddvphitzvqfspfkpmxq.supabase.co").replace("sb_publishable_NloWoNv7QVvuZZjFz4JSUQ_QtrkBCKA","sb_publishable_RTwlCgrGHkJ1k0qSKDibPg_FVBzlOZK")
+          assert 'ailhqlwfckgumzervopj.supabase.co' not in s
+          Path('/tmp/warehouse-live/index.html').write_text(s)
+          PY
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory /tmp/warehouse-live >/tmp/live-http.log 2>&1 &
+          npx playwright test e2e-live/warehouse-live.spec.cjs --workers=1
