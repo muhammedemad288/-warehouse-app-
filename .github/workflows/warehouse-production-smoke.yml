@@ -1,0 +1,54 @@
+name: Warehouse production read-only smoke
+on:
+  push:
+    branches: [main]
+    paths: ['index.html','.github/workflows/warehouse-production-smoke.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  published:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for official Pages deployment and confirm exact HTML
+        run: |
+          set -e
+          for i in $(seq 1 30); do
+            if curl -fsSL --max-time 12 "https://muhammedemad288.github.io/-warehouse-app-/?release=$GITHUB_SHA" -o /tmp/published.html && cmp -s index.html /tmp/published.html; then
+              echo "PASS: published HTML matches release commit"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Official Pages did not yet serve the expected release"; exit 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false @playwright/test@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Public login read-only check
+        run: |
+          node <<'NODE'
+          const {chromium}=require('@playwright/test');
+          (async()=>{
+            const b=await chromium.launch();
+            try{
+              for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+                const c=await b.newContext({viewport,serviceWorkers:'block'});
+                // No production API calls, credentials or writes.
+                await c.route('**/*',r=>new URL(r.request().url()).origin==='https://muhammedemad288.github.io'?r.continue():r.abort());
+                const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
+                await p.goto('https://muhammedemad288.github.io/-warehouse-app-/?release='+process.env.GITHUB_SHA);
+                await p.locator('#loginForm').waitFor({state:'visible'});
+                if(!await p.locator('.v3-auth-art').isVisible())throw Error('V3 login missing');
+                await p.locator('#passwordToggle').click();
+                if(await p.locator('#loginPassword').getAttribute('type')!=='text')throw Error('password toggle failed');
+                if(errors.length)throw Error(errors.join('; '));
+                await c.close();
+              }
+              console.log('PASS: official V3 login opens on desktop and mobile; no writes');
+            } finally {await b.close();}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          NODE
