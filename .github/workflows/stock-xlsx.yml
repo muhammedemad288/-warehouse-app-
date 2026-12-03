@@ -1,0 +1,35 @@
+name: REF WMS V4.1 stock Excel verification
+on:
+  push:
+    branches: [v4-ref-wms-release]
+    paths: ['.github/workflows/stock-xlsx.yml']
+permissions:
+  contents: read
+jobs:
+  excel:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/stock-xlsx-check.cjs
+      - run: pip install openpyxl==3.1.5
+      - run: |
+          python - <<'PY'
+          import openpyxl,zipfile
+          p='/tmp/ref-wms.xlsx'
+          assert zipfile.ZipFile(p).testzip() is None
+          w=openpyxl.load_workbook(p)
+          assert w.sheetnames==['Total Stock','Main Warehouse','Plastic Warehouse']
+          s=w['Total Stock']
+          assert s.max_row==10005
+          assert s['A5'].value=='0000000000' and s['A5'].data_type=='s'
+          assert s['B5'].value=='=1+1' and s['B5'].data_type=='s'
+          assert s['C5'].value==0 and s['C6'].value==23.5
+          assert s['B6'].value=='صنف 中文 & <test>'
+          assert s.freeze_panes=='A5'
+          assert s.auto_filter.ref=='A4:C10005'
+          print('PASS: valid XLSX, 10001 materials, zero balance, Unicode, leading zeros, safe text, 3 sheets')
+          PY
+      - run: sh deploy-pages.sh && test -s dist/ref-wms-xlsx.js
