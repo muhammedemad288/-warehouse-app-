@@ -22,7 +22,10 @@ test('isolated UI workflow: auth, item, receive, retry, issue, reports and logou
    if(method==='POST'){items.push(req.postDataJSON());return send({},201);}
    return send(items);
   }
-  if(p==='/rest/v1/warehouse_movements')return send(moves);
+  if(p==='/rest/v1/warehouse_movements')throw Error('V4 must not request raw full ledger');
+  if(p==='/rest/v1/rpc/warehouse_v4_overview'){const q=req.postDataJSON(),balances={},activity={};for(const m of moves){balances[m.code]=(balances[m.code]||0)+(m.movement_type==='out'?-m.quantity:m.quantity);const a=activity[m.movement_date]??={day:m.movement_date,ins:0,outs:0,total:0};a.total++;if(m.movement_type==='in')a.ins++;if(m.movement_type==='out')a.outs++;}return send({access:{role:'admin',scope:'all'},items:q.p_catalog?items:null,balances,recent:[...moves].reverse().slice(0,6),activity:Object.values(activity)});}
+  if(p==='/rest/v1/rpc/warehouse_v4_movements')return send([...moves].reverse());
+  if(p==='/rest/v1/rpc/warehouse_v4_reports'){const out=moves.filter(m=>m.movement_type==='out');return send({groups:out.map(m=>({department:m.department,items:1,lines:1})),details:out.map(m=>({department:m.department,store:m.store,code:m.code,lines:1,qty:m.quantity})),total:out.length});}
   if(p==='/rest/v1/rpc/record_warehouse_movement_v21'){
    const b=req.postDataJSON();requests.push(b);
    if(!b.p_request_id)return send({message:'REQUEST_ID_REQUIRED'},400);
@@ -84,7 +87,7 @@ for (const scope of ['main','plastic','all']) {
    if(u.pathname==='/auth/v1/token')return send({access_token:jwt,refresh_token:'fixture',token_type:'bearer',expires_in:3600,user});
    if(u.pathname==='/rest/v1/rpc/my_warehouse_access')return send({role:'storekeeper',scope});
    if(u.pathname==='/rest/v1/warehouse_items')return send(['main','plastic'].filter(x=>scope==='all'||x===scope).map(x=>({code:x,name_ar:x,name_en:x,source:x==='main'?'local':'internal',store:x,unit:'count'})));
-   if(u.pathname==='/rest/v1/warehouse_movements')return send([]);
+   if(u.pathname==='/rest/v1/rpc/warehouse_v4_overview')return send({access:{role:'storekeeper',scope},items:['main','plastic'].filter(x=>scope==='all'||x===scope).map(x=>({code:x,name_ar:x,name_en:x,source:x==='main'?'local':'internal',store:x,unit:'count'})),balances:{},recent:[],activity:[]});
    return route.abort();
   });
   const page=await ctx.newPage();
