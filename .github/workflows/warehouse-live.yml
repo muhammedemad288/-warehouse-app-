@@ -1,7 +1,7 @@
-name: Warehouse V2 live isolated verification
+name: Warehouse V3 live isolated verification
 on:
   push:
-    branches: [v2-security-stability]
+    branches: [v3-professional-ui]
     paths: ['.github/workflows/warehouse-live.yml']
   workflow_dispatch:
 permissions:
@@ -45,4 +45,5 @@ jobs:
           Path('/tmp/warehouse-live/index.html').write_text(s)
           PY
           python3 -m http.server 8766 --bind 127.0.0.1 --directory /tmp/warehouse-live >/tmp/live-http.log 2>&1 &
+          cp recovery-link.js /tmp/warehouse-live/
           npx playwright test e2e-live/warehouse-live.spec.cjs --workers=1
