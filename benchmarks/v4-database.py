@@ -23,6 +23,8 @@ ms,overview=timed("public.warehouse_v4_overview(current_date,true)")
 assert len(overview['items'])==10001 and len(overview['recent'])==6 and overview['balances']['MAT-00001']==4950
 m2,refresh=timed("public.warehouse_v4_overview(current_date,false)")
 assert refresh['items'] is None
+delta_ms,delta=timed("public.warehouse_v4_overview(current_date,false,array['MAT-00001'])")
+assert delta['items'] is None and delta['balances']=={'MAT-00001':4950}
 assert 'PLASTIC' not in rpc("public.warehouse_v4_overview(current_date,true)",B)['balances']
 assert rpc("public.warehouse_v4_movements('plastic','all','',null,null,101)",B)==[]
 p1,first=timed("public.warehouse_v4_movements('all','all','',null,null,101)")
@@ -36,7 +38,7 @@ assert result['total']==10000 and len(result['details'])==100 and result['groups
 rid=str(uuid.uuid4());firstid=move('MAT-00001',30,rid,B);assert firstid==move('MAT-00001',30,rid,B)
 assert rpc("public.warehouse_v4_overview(current_date,false)",B)['balances']['MAT-00001']==4920
 sql("update public.warehouse_stock_balances set quantity=0",B,deny='permission denied')
-assert sql("select has_function_privilege('anon','public.warehouse_v4_overview(date,boolean)','execute')")=='f'
+assert sql("select has_function_privilege('anon','public.warehouse_v4_overview(date,boolean,text[])','execute')")=='f'
 def issue(i):
  t=time.perf_counter();move(f'MAT-{i:05d}',1,str(uuid.uuid4()),B);return (time.perf_counter()-t)*1000
 t=time.perf_counter()
@@ -44,4 +46,4 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=20) as e: durations=list(
 wall=(time.perf_counter()-t)*1000
 assert sql("select count(*) from public.warehouse_movements")=='1000022'
 assert sql("select count(*) from (select code,store,sum(case when movement_type='out' then -quantity else quantity end) quantity from public.warehouse_movements group by code,store except select code,store,quantity from public.warehouse_stock_balances)t")=='0'
-print('V4_DB_RESULT '+json.dumps(dict(items=10001,movements=1000001,initial_ms=ms,refresh_ms=m2,initial_json_mib=round(len(json.dumps(overview).encode())/1048576,3),refresh_json_mib=round(len(json.dumps(refresh).encode())/1048576,3),first_page_ms=p1,next_page_ms=p2,search_ms=search,full_history_report_ms=report,issue_median_ms=round(statistics.median(durations),1),issue_batch_ms=round(wall,1),checks='PASS')),flush=True)
+print('V4_DB_RESULT '+json.dumps(dict(items=10001,movements=1000001,initial_ms=ms,refresh_ms=m2,initial_json_mib=round(len(json.dumps(overview).encode())/1048576,3),refresh_json_mib=round(len(json.dumps(refresh).encode())/1048576,3),delta_ms=delta_ms,delta_json_bytes=len(json.dumps(delta).encode()),first_page_ms=p1,next_page_ms=p2,search_ms=search,full_history_report_ms=report,issue_median_ms=round(statistics.median(durations),1),issue_batch_ms=round(wall,1),checks='PASS')),flush=True)
