@@ -1,5 +1,5 @@
 const {test,expect}=require('@playwright/test');
-test('live isolated Supabase authentication and warehouse flow',async({browser})=>{
+test('V3 live admin and scoped storekeeper workflow',async({browser})=>{
  test.setTimeout(240000);
  const ctx=await browser.newContext({serviceWorkers:'block',viewport:{width:1280,height:800}});
  const allowed=new Set(['http://127.0.0.1:8766','https://yddvphitzvqfspfkpmxq.supabase.co']);
@@ -16,7 +16,9 @@ test('live isolated Supabase authentication and warehouse flow',async({browser})
   await page.locator('#loginButton').click({timeout:10000});
   try{await page.locator('#appShell').waitFor({state:'visible',timeout:3000});return true;}catch{return false;}
  },{timeout:160000,intervals:[5000,5000,5000]}).toBe(true);
- console.log('PASS: real Supabase password login and membership');
+ console.log('PASS: real Supabase admin login');
+ await expect(page.locator('#v3UserRole')).toHaveText('Admin');await expect(page.locator('#v3Activity .v3-day')).toHaveCount(7);
+ await page.locator('#themeToggle').click();await expect(page.locator('html')).toHaveAttribute('data-theme','dark');await page.locator('#themeToggle').click();
  const code='LIVE-'+process.env.GITHUB_RUN_ID;
  await page.locator('[data-action=item]:visible').first().click();
  await page.locator('#itemCode').fill(code);await page.locator('#itemNameAr').fill('صنف اختبار');await page.locator('#itemNameEn').fill('Live test part');await page.locator('#itemSource').selectOption('local');
@@ -25,7 +27,8 @@ test('live isolated Supabase authentication and warehouse flow',async({browser})
   await page.locator('[data-action=movement]:visible').first().click();
   await page.locator('#moveStore').selectOption('main');await page.locator('#moveType').selectOption(type);await page.locator('#moveItem').selectOption(code);await page.locator('#moveQty').fill(String(qty));
   if(type==='out')await page.locator('#moveDepartment').selectOption({index:1});
-  const response=page.waitForResponse(r=>r.url().includes('/rpc/record_warehouse_movement_v2')&&r.request().method()==='POST');
+  if(type==='in'){await page.locator('#moveSupplier').fill('CI Supplier');await page.locator('#movePO').fill('PO-CI-001');}
+  const response=page.waitForResponse(r=>r.url().includes('/rpc/record_warehouse_movement_v21')&&r.request().method()==='POST');
   await page.locator('#modalForm button[type=submit]').click();
   return await response;
  }
@@ -37,6 +40,10 @@ test('live isolated Supabase authentication and warehouse flow',async({browser})
  await page.locator('[data-page=reports]:visible').first().click();await expect(page.locator('#departmentItemsReport tbody tr')).toContainText(code);await expect(page.locator('#departmentItemsReport tbody tr')).toContainText('30');
  console.log('PASS: real item creation, receive 100, issue 30, reject 71, dashboard and reports 70');
  await page.locator('#logoutButton').click();await expect(page.locator('#loginForm')).toBeVisible();await expect(page.locator('#appShell')).toBeHidden();expect(errors).toEqual([]);
- console.log('PASS: real logout');
+ console.log('PASS: real admin logout');
+ await page.locator('#loginEmail').fill(process.env.TEST_EMAIL.replace('@','-keeper@'));await page.locator('#loginPassword').fill(process.env.TEST_PASSWORD);await page.locator('#loginButton').click();await expect(page.locator('#appShell')).toBeVisible({timeout:15000});
+ await expect(page.locator('#v3UserRole')).toHaveText('Storekeeper');await expect(page.locator('[data-action=item]:visible')).toHaveCount(0);await expect(page.locator('[data-action=users]:visible')).toHaveCount(0);
+ await page.locator('[data-action=movement]:visible').first().click();await expect(page.locator('#moveStore option')).toHaveCount(1);await expect(page.locator('#moveStore')).toHaveValue('main');await expect(page.locator('#moveType option')).toHaveCount(1);await expect(page.locator('#moveType')).toHaveValue('out');await page.locator('#modalForm [data-close]').click();
+ expect((await movement('out',10)).ok()).toBe(true);await expect(page.locator('#mainQty')).toHaveText('60',{timeout:15000});await page.locator('#logoutButton').click();await expect(page.locator('#loginForm')).toBeVisible();expect(errors).toEqual([]);console.log('PASS: real scoped storekeeper, only issue, balance 60 and logout');
  await ctx.close();
 });
