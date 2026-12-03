@@ -75,7 +75,7 @@ if(!window.supabase){
     try{
       const {error}=await client.auth.resetPasswordForEmail(
         document.getElementById('email').value.trim(),
-        {redirectTo:'https://muhammedemad288.github.io/-warehouse-app-/recovery.html'}
+        {redirectTo:new URL('./recovery.html',window.location.href).href}
       );
       if(error)throw error;
       msg.textContent='إذا كان الحساب موجودًا، ستصلك رسالة برابط الاستعادة. راجع البريد والرسائل غير المرغوب فيها.';
