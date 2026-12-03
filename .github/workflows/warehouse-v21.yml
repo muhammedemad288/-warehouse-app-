@@ -1,7 +1,7 @@
-name: Warehouse V2.1 verification
+name: Warehouse V3 verification
 on:
   push:
-    branches: [v2.1-user-permissions]
+    branches: [v3-professional-ui]
     paths: ['index.html','tests/**','supabase/**','.github/workflows/warehouse-v21.yml']
 permissions:
   contents: read
@@ -51,4 +51,4 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: |
           python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/warehouse-http.log 2>&1 &
-          npx playwright test tests/warehouse-smoke.spec.cjs tests/warehouse-flow.spec.cjs --workers=1
+          npx playwright test tests/warehouse-smoke.spec.cjs tests/warehouse-flow.spec.cjs tests/v3-design.spec.cjs --workers=1
