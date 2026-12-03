@@ -2,7 +2,7 @@ const {test,expect}=require('@playwright/test');
 const {randomUUID}=require('node:crypto');
 test('isolated UI workflow: auth, item, receive, retry, issue, reports and logout',async({browser})=>{
  const ctx=await browser.newContext({serviceWorkers:'block',viewport:{width:1280,height:800}});
- const items=[],moves=[],requests=[];
+ const items=[],moves=[],requests=[],overviewRequests=[];
  let member=true, failOnce=true;
  const user={id:'11111111-1111-4111-8111-111111111111',aud:'authenticated',role:'authenticated',email:'fixture@example.invalid',app_metadata:{},user_metadata:{},created_at:new Date().toISOString()};
  const enc=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -22,7 +22,10 @@ test('isolated UI workflow: auth, item, receive, retry, issue, reports and logou
    if(method==='POST'){items.push(req.postDataJSON());return send({},201);}
    return send(items);
   }
-  if(p==='/rest/v1/warehouse_movements')return send(moves);
+  if(p==='/rest/v1/warehouse_movements')throw Error('V4 must not request raw full ledger');
+  if(p==='/rest/v1/rpc/warehouse_v4_overview'){const q=req.postDataJSON(),balances={},activity={};overviewRequests.push(q);for(const m of moves){balances[m.code]=(balances[m.code]||0)+(m.movement_type==='out'?-m.quantity:m.quantity);const a=activity[m.movement_date]??={day:m.movement_date,ins:0,outs:0,total:0};a.total++;if(m.movement_type==='in')a.ins++;if(m.movement_type==='out')a.outs++;}return send({access:{role:'admin',scope:'all'},items:q.p_catalog?items:null,balances:q.p_codes?Object.fromEntries(Object.entries(balances).filter(([k])=>q.p_codes.includes(k))):balances,recent:[...moves].reverse().slice(0,6),activity:Object.values(activity)});}
+  if(p==='/rest/v1/rpc/warehouse_v4_movements')return send([...moves].reverse());
+  if(p==='/rest/v1/rpc/warehouse_v4_reports'){const out=moves.filter(m=>m.movement_type==='out');return send({groups:out.map(m=>({department:m.department,items:1,lines:1})),details:out.map(m=>({department:m.department,store:m.store,code:m.code,lines:1,qty:m.quantity})),total:out.length});}
   if(p==='/rest/v1/rpc/record_warehouse_movement_v21'){
    const b=req.postDataJSON();requests.push(b);
    if(!b.p_request_id)return send({message:'REQUEST_ID_REQUIRED'},400);
@@ -59,7 +62,7 @@ test('isolated UI workflow: auth, item, receive, retry, issue, reports and logou
  await expect.poll(()=>requests.length).toBe(1);await expect(page.locator('#modalForm button[type=submit]')).toBeEnabled();
  await page.locator('#modalForm button[type=submit]').click();await expect(page.locator('#modalForm')).toHaveCount(0);await expect(page.locator('#mainQty')).toHaveText('100');
  expect(requests[0].p_request_id).toBe(requests[1].p_request_id);expect(requests[0].p_supplier_name).toBe('Supplier A');expect(requests[0].p_po_number).toBe('PO-001');expect(moves).toHaveLength(1);
- await movement('out',30);await expect(page.locator('#modalForm')).toHaveCount(0);await expect(page.locator('#mainQty')).toHaveText('70');await expect(page.locator('#v3Activity .v3-bar.out').last()).toHaveAttribute('title',/: 1$/);
+ await movement('out',30);await expect(page.locator('#modalForm')).toHaveCount(0);await expect(page.locator('#mainQty')).toHaveText('70');expect(overviewRequests.some(q=>q.p_catalog===false&&q.p_codes?.length===1&&q.p_codes[0]==='TEST-001')).toBeTruthy();await expect(page.locator('#v3Activity .v3-bar.out').last()).toHaveAttribute('title',/: 1$/);
  await movement('out',71);await expect.poll(()=>requests.length).toBe(4);await expect(page.locator('#modalForm')).toBeVisible();await expect(page.locator('#modalForm button[type=submit]')).toBeEnabled();expect(moves).toHaveLength(2);
  await page.locator('#modalForm [data-close]').click();
  await page.locator('[data-page=stock]:visible').first().click();await expect(page.locator('#stockTable tbody tr')).toContainText('70');
@@ -84,7 +87,7 @@ for (const scope of ['main','plastic','all']) {
    if(u.pathname==='/auth/v1/token')return send({access_token:jwt,refresh_token:'fixture',token_type:'bearer',expires_in:3600,user});
    if(u.pathname==='/rest/v1/rpc/my_warehouse_access')return send({role:'storekeeper',scope});
    if(u.pathname==='/rest/v1/warehouse_items')return send(['main','plastic'].filter(x=>scope==='all'||x===scope).map(x=>({code:x,name_ar:x,name_en:x,source:x==='main'?'local':'internal',store:x,unit:'count'})));
-   if(u.pathname==='/rest/v1/warehouse_movements')return send([]);
+   if(u.pathname==='/rest/v1/rpc/warehouse_v4_overview')return send({access:{role:'storekeeper',scope},items:['main','plastic'].filter(x=>scope==='all'||x===scope).map(x=>({code:x,name_ar:x,name_en:x,source:x==='main'?'local':'internal',store:x,unit:'count'})),balances:{},recent:[],activity:[]});
    return route.abort();
   });
   const page=await ctx.newPage();
