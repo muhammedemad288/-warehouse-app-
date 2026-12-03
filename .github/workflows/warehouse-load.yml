@@ -2,7 +2,7 @@ name: Warehouse V3 isolated load benchmark
 on:
   push:
     branches: [v3-load-benchmark]
-    paths: ['.github/workflows/warehouse-load.yml']
+    paths: ['.github/workflows/warehouse-load.yml', 'benchmarks/**']
 permissions:
   contents: read
 jobs:
