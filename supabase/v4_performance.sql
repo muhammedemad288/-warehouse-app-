@@ -41,12 +41,12 @@ create index warehouse_v4_movement_order on public.warehouse_movements(created_a
 create index warehouse_v4_store_movement_order on public.warehouse_movements(store,created_at desc,id desc);
 create index warehouse_v4_code_movement_order on public.warehouse_movements(code,created_at desc,id desc);
 -- All read RPCs use caller privileges and existing RLS.
-create function public.warehouse_v4_overview(p_today date,p_catalog boolean default true) returns jsonb
+create function public.warehouse_v4_overview(p_today date,p_catalog boolean default true,p_codes text[] default null) returns jsonb
 language sql stable security invoker set search_path='' as $$
  select jsonb_build_object(
  'access',public.my_warehouse_access(),
  'items',case when p_catalog then (select coalesce(jsonb_agg(to_jsonb(i) order by i.code),'[]'::jsonb) from public.warehouse_items i) else null end,
- 'balances',(select coalesce(jsonb_object_agg(b.code,b.quantity),'{}'::jsonb) from public.warehouse_stock_balances b),
+ 'balances',(select coalesce(jsonb_object_agg(b.code,b.quantity),'{}'::jsonb) from public.warehouse_stock_balances b where p_codes is null or b.code=any(p_codes)),
  'recent',(select coalesce(jsonb_agg(to_jsonb(m) order by m.created_at desc,m.id desc),'[]'::jsonb) from (select * from public.warehouse_movements order by created_at desc,id desc limit 6)m),
  'activity',(select coalesce(jsonb_agg(to_jsonb(a) order by a.day),'[]'::jsonb) from (select movement_date as day,count(*) filter(where movement_type='in') as ins,count(*) filter(where movement_type='out') as outs,count(*) as total from public.warehouse_movements where movement_date between p_today-6 and p_today group by movement_date)a)
  );
@@ -80,6 +80,6 @@ language sql stable security invoker set search_path='' as $$
  )
  select jsonb_build_object('groups',(select coalesce(jsonb_agg(to_jsonb(g) order by g.department),'[]'::jsonb) from groups g),'details',(select coalesce(jsonb_agg(to_jsonb(d) order by d.department,d.store,d.code),'[]'::jsonb) from detail d),'total',(select count(*) from totals));
 $$;
-revoke all on function public.warehouse_v4_overview(date,boolean),public.warehouse_v4_movements(text,text,text,timestamptz,uuid,integer),public.warehouse_v4_reports(date,date,integer,integer) from public,anon,authenticated;
-grant execute on function public.warehouse_v4_overview(date,boolean),public.warehouse_v4_movements(text,text,text,timestamptz,uuid,integer),public.warehouse_v4_reports(date,date,integer,integer) to authenticated;
+revoke all on function public.warehouse_v4_overview(date,boolean,text[]),public.warehouse_v4_movements(text,text,text,timestamptz,uuid,integer),public.warehouse_v4_reports(date,date,integer,integer) from public,anon,authenticated;
+grant execute on function public.warehouse_v4_overview(date,boolean,text[]),public.warehouse_v4_movements(text,text,text,timestamptz,uuid,integer),public.warehouse_v4_reports(date,date,integer,integer) to authenticated;
 commit;
