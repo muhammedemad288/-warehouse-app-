@@ -1,0 +1,22 @@
+name: Warehouse V2 smoke tests
+on:
+  push:
+    branches: [v2-security-stability]
+    paths: ['index.html', 'tests/**', '.github/workflows/warehouse-v2.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false @playwright/test@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/warehouse-http.log 2>&1 &
+          npx playwright test tests/warehouse-smoke.spec.cjs --workers=1
