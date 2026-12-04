@@ -82,6 +82,16 @@ html[data-theme=dark]{color-scheme:dark;--ink:#e5eef9;--muted:#a5b7cb;--canvas:#
  .wms-ledger-table :is(td,th){padding:.45rem;min-width:5.25rem}
 }
 </style>
+<style>
+.wms-change-opening{color:#215bb2}[data-theme=dark] .wms-change-opening{color:#81b7ff}
+.wms-copy-value,.code{overflow-wrap:anywhere}.wms-compact{display:flex;gap:.5rem;align-items:end;flex-wrap:wrap}
+.wms-compact .field{flex:1 1 9rem;min-width:0;margin:0}.wms-compact textarea{min-height:2.4rem}
+#inventoryResults .wms-ledger-table :is(th,td):first-child{min-width:8rem}
+#inventoryResults .wms-ledger-table tbody tr td{font-variant-numeric:tabular-nums}
+#printMovement{display:none}
+@media(max-width:650px){.wms-compact .field{flex-basis:7rem}.wms-compact :is(input,select,textarea){width:100%;min-width:0}.wms-compact .btn{min-height:2.3rem}}
+@media print{body>*:not(#printMovement){display:none!important}#printMovement{display:block;color:#000;background:#fff}#printMovement dl{display:grid;grid-template-columns:1fr 2fr;gap:.5rem}}
+</style>
 </head>
 <body>
 <section id="authScreen" class="auth-screen hidden"><div class="v3-auth-art"><div><div class="art-brand">REF WMS <span style="font-size:12px;font-weight:500;opacity:.7"> / FACTORY OPERATIONS</span></div><div style="margin-top:clamp(24px,6vh,72px)"><div class="art-kicker">WAREHOUSE MANAGEMENT SYSTEM</div><h2>تحكم في مخزون المصنع بثقة</h2><p>منصة موحدة لتتبع الأصناف وحركات المخزون والصرف للأقسام.</p></div></div><svg viewBox="0 0 560 260" fill="none" aria-hidden="true"><g stroke="#84c8ff" stroke-width="1.5" opacity=".48"><path d="M20 210H540M60 230H500M100 250H460"/><path d="M40 75L280 15l240 60v135H40z" fill="#1472b422"/><path d="M40 75h480M280 15v195M40 210l80-30h320l80 30"/></g><g stroke="#83c7ff" stroke-width="2"><path d="M90 83v110m95-110v110m-95-76h95m-95 38h95M375 83v110m95-110v110m-95-76h95m-95 38h95"/><g fill="#247fc0"><path d="M100 91h30v25h-30zm35 0h40v25h-40zm-35 37h40v26h-40zm45 0h30v26h-30zm240-37h40v25h-40zm45 0h30v25h-30zm-45 37h30v26h-30zm35 0h40v26h-40z"/></g><rect x="230" y="74" width="100" height="130" rx="9" fill="#123b65"/><path d="M230 118h100M315 94v14m0 30v25"/><circle cx="280" cy="52" r="12" fill="#0066b5"/><path d="m274 52 4 4 8-8" stroke="#fff"/></g><g fill="#b7e0ff"><circle cx="40" cy="75" r="3"/><circle cx="520" cy="75" r="3"/><circle cx="280" cy="15" r="3"/></g></svg><div class="v3-art-footer">HAIER / REFRIGERATOR FACTORY <span>•</span> V4.0</div></div>
@@ -114,7 +124,7 @@ html[data-theme=dark]{color-scheme:dark;--ink:#e5eef9;--muted:#a5b7cb;--canvas:#
       <article class="stat green"><div class="stat-label">حركات اليوم <span class="stat-mark">↕</span></div><div class="stat-value" id="statTodayMoves">0</div><div class="stat-sub">الافتتاح والاستلام والصرف والتصحيحات</div></article>
       <article class="stat amber"><div class="stat-label">إجمالي الأصناف <span class="stat-mark">#</span></div><div class="stat-value" id="statAllItems">0</div><div class="stat-sub">في المخزنين</div></article>
     </div>
-    <div class="report-grid" id="dayMetrics"></div>
+    <div class="report-grid" id="dayMetrics"></div><div class="report-grid" id="materialMetrics"></div>
     <div class="store-grid">
       <article class="store-card"><div class="store-head"><div><div class="store-title">مخزن البلاستيك</div><div class="store-caption">تصنيع داخلي — بلاستيك فقط</div></div><span class="store-badge">إنتاج داخلي</span></div><div class="store-foot"><span>إجمالي الرصيد المسجل</span><strong id="plasticQty">0</strong></div></article>
       <article class="store-card"><div class="store-head"><div><div class="store-title">المخزن الرئيسي</div><div class="store-caption">أصناف محلية ومستوردَة</div></div><span class="store-badge primary-badge">محلي / مستورد</span></div><div class="store-foot"><span>إجمالي الرصيد المسجل</span><strong id="mainQty">0</strong></div></article>
@@ -130,11 +140,30 @@ html[data-theme=dark]{color-scheme:dark;--ink:#e5eef9;--muted:#a5b7cb;--canvas:#
 
   <section id="view-movements" class="view hidden">
     <div class="hero"><div><h2>سجل الحركات</h2><p>سجل الافتتاح والاستلام والصرف والتسويات والعكس.</p></div><div class="hero-actions"><button class="btn primary" type="button" data-action="movement">+ تسجيل حركة</button><button class="btn" type="button" data-action="export-csv">تصدير CSV</button><button class="btn" type="button" data-action="moves-xlsx">تحميل Excel</button></div></div>
-    <section class="panel"><div class="toolbar"><div class="search"><input id="moveSearch" type="search" placeholder="ابحث بالكود أو الصنف أو القسم" aria-label="ابحث في الحركات"></div><select class="filter-select" id="moveStoreFilter" aria-label="تصفية الحركات حسب المخزن"><option value="all">كل المخازن</option><option value="plastic">مخزن البلاستيك</option><option value="main">المخزن الرئيسي</option></select><select class="filter-select" id="moveTypeFilter" aria-label="تصفية حسب نوع الحركة"><option value="all">كل الحركات</option><option value="in">استلام</option><option value="out">صرف</option><option value="opening">رصيد افتتاحي</option><option value="reversal">العكس</option><option value="adjustment">التسوية</option></select></div><div id="movesTable"></div></section>
+    <section class="panel"><div class="toolbar"><div class="search"><input id="moveSearch" type="search" placeholder="ابحث بالكود أو الصنف أو القسم" aria-label="ابحث في الحركات"></div><select class="filter-select" id="moveStoreFilter" aria-label="تصفية الحركات حسب المخزن"><option value="all">كل المخازن</option><option value="plastic">مخزن البلاستيك</option><option value="main">المخزن الرئيسي</option></select><select class="filter-select" id="moveTypeFilter" aria-label="تصفية حسب نوع الحركة"><option value="all">كل الحركات</option><option value="in">استلام</option><option value="out">صرف</option><option value="opening">رصيد افتتاحي</option><option value="reversal">العكس</option><option value="adjustment">التسوية</option></select></div><details class="panel"><summary>بحث</summary><div class="wms-compact">
+<label class="field"><span>أكواد الأصناف</span><textarea id="advancedCodes" rows="1" placeholder="افصل الأكواد بفاصلة أو سطر جديد"></textarea></label>
+<label class="field"><span>من تاريخ</span><input id="advancedFrom" type="date"></label>
+<label class="field"><span>إلى تاريخ</span><input id="advancedTo" type="date"></label></div></details><div id="movesTable"></div></section>
   </section>
 
   <section id="view-reports" class="view hidden">
     <div class="hero"><div><h2>التقارير</h2><p>ملخص الصرف لكل قسم، مع إمكانية اختيار نطاق زمني.</p></div><div class="hero-actions"><button class="btn" type="button" data-action="consumption-xlsx">تصدير الاستهلاك Excel</button></div></div>
+    <section class="panel" id="inventoryPanel">
+      <div class="panel-head"><h2 class="panel-title">استعلام الأصناف</h2><button class="btn" type="button" id="inventoryExport">تحميل Excel</button></div>
+      <form class="toolbar wms-compact" id="inventoryFilters">
+        <label class="field"><span>التقارير</span><select name="mode"></select></label>
+        <label class="field"><span>أكواد الأصناف</span><textarea name="codes" rows="1" placeholder="افصل الأكواد بفاصلة أو سطر جديد"></textarea></label>
+        <label class="field"><span>بحث</span><input name="search" type="search"></label>
+        <label class="field"><span>المخزن</span><select name="store"><option value="">كل المخازن</option><option value="main">المخزن الرئيسي</option><option value="plastic">مخزن البلاستيك</option></select></label>
+        <label class="field"><span>المصدر</span><select name="source"><option value="">كل المصادر</option><option value="local">محلي</option><option value="imported">مستورد</option><option value="internal">تصنيع داخلي</option></select></label>
+        <label class="field"><span>من تاريخ</span><input name="from" type="date"></label>
+        <label class="field"><span>إلى تاريخ</span><input name="to" type="date"></label>
+        <label class="field"><span>الأيام</span><input name="days" type="number" min="1" max="36500" list="inventoryDays" value="90" inputmode="numeric"><datalist id="inventoryDays"><option value="30"><option value="60"><option value="90"></datalist></label>
+        <button class="btn primary" type="submit">عرض</button>
+      </form>
+      <p class="panel-desc">حركات حسب تاريخ العمل</p>
+      <div id="inventoryResults"></div>
+    </section>
     <section class="panel"><div class="panel-head"><div><h2 class="panel-title">ملخص الصرف حسب القسم</h2><p class="panel-desc">الكميات المعروضة بحسب وحدة الصنف؛ لا تجمع الوحدات المختلفة في رقم واحد.</p></div><div class="panel-actions"><label class="field"><span class="hidden">من تاريخ</span><input id="reportFrom" class="filter-select" type="date" aria-label="من تاريخ"></label><label class="field"><span class="hidden">إلى تاريخ</span><input id="reportTo" class="filter-select" type="date" aria-label="إلى تاريخ"></label></div></div><div id="reportActivity"></div><div id="departmentReport"></div></section>
     <section class="panel"><div class="panel-head"><div><h2 class="panel-title">تفصيل الصرف حسب الصنف</h2><p class="panel-desc">يعرض كود واسم كل صنف مصروف لكل قسم في نطاق التاريخ المحدد.</p></div></div><div id="departmentItemsReport"></div></section>
     <section class="panel"><div class="panel-head"><div><h2 class="panel-title">ملخص المخزون حسب المخزن</h2><p class="panel-desc">عدد الأصناف وإجمالي الرصيد لكل مخزن.</p></div></div><div id="warehouseReport"></div></section>
@@ -142,7 +171,7 @@ html[data-theme=dark]{color-scheme:dark;--ink:#e5eef9;--muted:#a5b7cb;--canvas:#
   <section id="view-card" class="view hidden">
     <div class="hero"><div><h2 id="cardHeading">بطاقة الصنف</h2></div><div class="hero-actions">
       <button class="btn" type="button" data-page="stock">الأصناف والأرصدة</button>
-      <button class="btn hidden" type="button" data-action="adjust">التسوية</button>
+      <button class="btn hidden" type="button" data-action="adjust">التسوية</button><button class="btn hidden" type="button" data-action="edit-card">تعديل الصنف</button>
       <button class="btn" type="button" id="cardExport">تحميل Excel</button>
     </div></div>
     <section class="panel">
@@ -215,8 +244,8 @@ function setSyncStatus(key,isOffline=false){const el=document.getElementById('sy
 function showLogin(){sessionEpoch++;moveSeq++;reportSeq++;clearTimeout(moveTimer);clearTimeout(cloudLoadTimer);closeModal();data={items:[],moves:[],demoSeeded:true};itemMap=new Map();balances=new Map();activity=new Map();dirtyCodes.clear();catalogDirty=true;currentPage='dashboard';stockPage=reportPage=movePage=0;moveCursors=[null];access=null;cloudReady=false;document.getElementById('appShell').classList.add('hidden');document.getElementById('authScreen').classList.remove('hidden');setAuthStatus('');applyLanguage()}
 function showApp(){setPage('dashboard');document.getElementById('authScreen').classList.add('hidden');document.getElementById('appShell').classList.remove('hidden');applyLanguage()}
 function toItemRow(i){return{code:i.code,name_ar:i.nameAr||i.name||'',name_en:i.nameEn||null,name_zh:i.nameZh||null,source:i.source,store:i.store,unit:i.unit||'count',created_at:i.createdAt||new Date().toISOString()}}
-function fromItemRow(r){return{code:r.code,name:r.name_ar,nameAr:r.name_ar,nameEn:r.name_en||'',nameZh:r.name_zh||'',source:r.source,store:r.store,unit:r.unit||'count',createdAt:r.created_at}}
-function fromMoveRow(r){const item=itemMap.get(r.code)||{};return{id:r.id,code:r.code,name:item.nameAr||item.name||'',nameAr:item.nameAr||item.name||'',nameEn:item.nameEn||'',nameZh:item.nameZh||'',store:r.store,type:r.movement_type,qty:Number(r.quantity),date:r.movement_date,department:r.department||'',shift:r.shift||'',supplier:r.supplier_name||'',po:r.po_number||'',createdAt:r.created_at,kind:r.movement_kind||'normal',reversalId:r.reversal_id,originalId:r.reversed_movement_id,originalType:r.original_movement_type,employee:r.employee_names,actorId:r.created_by,reason:r.correction_reason,reference:r.count_reference,before:r.posted_balance_before,after:r.posted_balance_after}}
+function fromItemRow(r){return{active:r.active!==false,code:r.code,name:r.name_ar,nameAr:r.name_ar,nameEn:r.name_en||'',nameZh:r.name_zh||'',source:r.source,store:r.store,unit:r.unit||'count',createdAt:r.created_at}}
+function fromMoveRow(r){const item=itemMap.get(r.code)||{};return{id:r.id,code:r.code,name:item.nameAr||item.name||'',nameAr:item.nameAr||item.name||'',nameEn:item.nameEn||'',nameZh:item.nameZh||'',store:r.store,type:r.movement_type,qty:Number(r.quantity),date:r.movement_date,department:r.department||'',shift:r.shift||'',supplier:r.supplier_name||'',po:r.po_number||'',createdAt:r.created_at,kind:r.movement_kind||'normal',reversalId:r.reversal_id,originalId:r.reversed_movement_id,originalType:r.original_movement_type,employee:r.employee_names,actorId:r.created_by,reason:r.correction_reason,reference:r.count_reference,before:r.posted_balance_before,after:r.posted_balance_after,employeeRole:r.employee_role,internalReference:r.transaction_reference,externalReference:r.external_reference,countTransaction:r.physical_count_reference,notes:r.notes,balanceBasis:r.posted_balance_before==null?null:'captured_at_posting'}}
 function cloudErrorText(error,defaultKey){const message=String(error?.message||'');if(message.includes('INSUFFICIENT_STOCK:'))return tr('الرصيد غير كافٍ؛ حدّث البيانات وحاول مجددًا.');if(error?.code==='23505')return tr('هذا الكود مسجل بالفعل.');if(message.toLowerCase().includes('not authorized')||message.toLowerCase().includes('permission denied'))return tr('هذا الحساب غير مضاف إلى قائمة مستخدمي التطبيق.');return tr(defaultKey)}
 async function fetchAllRows(table,sort){const rows=[],pageSize=500;for(let offset=0;;offset+=pageSize){let q=supabaseClient.from(table).select('*').order(sort,{ascending:true});if(table==='warehouse_movements')q=q.order('id',{ascending:true});const {data:page,error}=await q.range(offset,offset+pageSize-1);if(error)throw error;rows.push(...(page||[]));if(!page||page.length<pageSize)break;}return rows}
 async function v4Rpc(name,args){const {data:result,error}=await supabaseClient.rpc(name,args);if(error)throw error;return result}
@@ -246,7 +275,7 @@ function itemNameFor(i,lang=currentLang){if(!i)return '';const arabic=i.nameAr||
 function storeName(store){return tr(STORES[store]||store||'')}
 function formatDate(value){if(!value||!/^\d{4}-\d{2}-\d{2}$/.test(value))return value||'';const [y,m,d]=value.split('-').map(Number);return new Intl.DateTimeFormat(currentLang==='ar'?'ar-EG':currentLang==='zh'?'zh-CN':'en-US',{year:'numeric',month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(y,m-1,d)))}
 function applyLanguage(){document.documentElement.lang=currentLang==='zh'?'zh-CN':currentLang;document.documentElement.dir=currentLang==='ar'?'rtl':'ltr';document.title="REF WMS";const select=document.getElementById('languageSelect');if(select)select.value=currentLang;const authSelect=document.getElementById('authLanguageSelect');if(authSelect)authSelect.value=currentLang;const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let node;while(node=walker.nextNode()){if(node.parentElement?.closest('script,style'))continue;if(!originalTextNodes.has(node))originalTextNodes.set(node,node.nodeValue);const original=originalTextNodes.get(node);const trimmed=original.trim();if(!trimmed)continue;const translated=tr(trimmed);{const start=original.match(/^\s*/)?.[0]||'';const end=original.match(/\s*$/)?.[0]||'';node.nodeValue=start+translated+end}}document.querySelectorAll('[placeholder],[aria-label],[title]').forEach(el=>{if(!originalAttributes.has(el))originalAttributes.set(el,{});const originals=originalAttributes.get(el);for(const attr of ['placeholder','aria-label','title']){if(!el.hasAttribute(attr))continue;if(originals[attr]===undefined)originals[attr]=el.getAttribute(attr);el.setAttribute(attr,tr(originals[attr]))}});const todayEl=document.getElementById('todayText');if(todayEl)todayEl.textContent=new Intl.DateTimeFormat(currentLang==='ar'?'ar-EG':currentLang==='zh'?'zh-CN':'en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'}).format(new Date());updateDynamicModalLanguage();if(access){document.getElementById('v3UserRole').textContent=isAdmin()?tr('مسؤول'):tr('أمين مخزن');document.getElementById('v3UserScope').textContent=access.scope==='all'?tr('جميع المخازن'):storeName(access.scope);renderV3Activity()}}
-function updateDynamicModalLanguage(){const itemSelect=document.getElementById('moveItem');if(itemSelect){const selected=itemSelect.value,store=document.getElementById('moveStore')?.value||'plastic';itemSelect.innerHTML='<option value="">'+esc(tr('اختر الصنف'))+'</option>'+data.items.filter(i=>i.store===store&&[i.code,i.nameAr,i.nameEn,i.nameZh].some(x=>String(x||'').toLowerCase().includes(document.getElementById('moveItemSearch')?.value.trim().toLowerCase()||''))).slice(0,PAGE).map(i=>`<option value="${esc(i.code)}">${esc(i.code)} — ${esc(itemNameFor(i))}</option>`).join('');itemSelect.value=selected;const item=itemByCode(selected);const preview=document.getElementById('selectedItemPreview');if(preview){preview.classList.toggle('hidden',!item);if(item){document.getElementById('selectedItemCode').textContent=item.code;document.getElementById('selectedItemName').textContent=itemNameFor(item)}}const balanceEl=document.getElementById('currentBalance');if(balanceEl)balanceEl.textContent=item?`${tr('الرصيد الحالي:')} ${fmt(balance(item.code,item.store))} ${unitName(item.unit)}`:tr('اختر الصنف لعرض الرصيد الحالي.')}const autoStore=document.getElementById('autoStore'),source=document.getElementById('itemSource');if(autoStore&&source)autoStore.value=storeName(SOURCES[source.value]?.store)}
+function updateDynamicModalLanguage(){const itemSelect=document.getElementById('moveItem');if(itemSelect){const selected=itemSelect.value,store=document.getElementById('moveStore')?.value||'plastic';itemSelect.innerHTML='<option value="">'+esc(tr('اختر الصنف'))+'</option>'+data.items.filter(i=>i.active!==false&&i.store===store&&[i.code,i.nameAr,i.nameEn,i.nameZh].some(x=>String(x||'').toLowerCase().includes(document.getElementById('moveItemSearch')?.value.trim().toLowerCase()||''))).slice(0,PAGE).map(i=>`<option value="${esc(i.code)}">${esc(i.code)} — ${esc(itemNameFor(i))}</option>`).join('');itemSelect.value=selected;const item=itemByCode(selected);const preview=document.getElementById('selectedItemPreview');if(preview){preview.classList.toggle('hidden',!item);if(item){document.getElementById('selectedItemCode').textContent=item.code;document.getElementById('selectedItemName').textContent=itemNameFor(item)}}const balanceEl=document.getElementById('currentBalance');if(balanceEl)balanceEl.textContent=item?`${tr('الرصيد الحالي:')} ${fmt(balance(item.code,item.store))} ${unitName(item.unit)}`:tr('اختر الصنف لعرض الرصيد الحالي.')}const autoStore=document.getElementById('autoStore'),source=document.getElementById('itemSource');if(autoStore&&source)autoStore.value=storeName(SOURCES[source.value]?.store)}
 function itemByCode(code){return itemMap.get(code)}
 function balance(code,store){return itemMap.get(code)?.store===store?(balances.get(code)||0):0}
 function unitTotals(store){
@@ -265,7 +294,7 @@ function empty(title,desc,action=''){return `<div class="empty"><strong>${esc(ti
 function pillSource(source){const s=SOURCES[source]||{label:'غير محدد',pill:''};return `<span class="pill ${s.pill}">${esc(tr(s.label))}</span>`}
 function moveTypeLabel(type){return tr(type==='in'?'استلام':type==='out'?'صرف':'رصيد افتتاحي')}
 function movePill(type){return `<span class="pill ${type}">${moveTypeLabel(type)}</span>`}
-function movementRow(m,actions=false){const i=itemByCode(m.code)||{};return `<tr><td>${esc(formatDate(m.date))}</td><td>${movementBadge(m)}</td><td>${esc(storeName(m.store))}</td><td><span class="code">${esc(m.code)}</span></td><td>${esc(itemNameFor(i)||m.name||'')}</td><td>${fmt(signedQuantity(m))} ${esc(unitName(i.unit))}</td><td>${esc(employeeName(m.employee))}</td><td>${movementDetails(m)}</td>${actions?'<td>'+movementCorrection(m)+'</td>':''}</tr>`}
+function movementRow(m,actions=false){const i=itemByCode(m.code)||{};return `<tr><td>${esc(formatDate(m.date))}</td><td>${movementBadge(m)}</td><td>${esc(storeName(m.store))}</td><td><span class="code">${esc(m.code)}</span> ${copiedValueButton(m.code)}</td><td>${esc(itemNameFor(i)||m.name||'')}</td><td>${fmt(signedQuantity(m))} ${esc(unitName(i.unit))}</td><td>${esc(employeeCaption(m))}</td><td>${movementDetails(m)}</td>${actions?'<td>'+movementCorrection(m)+'</td>':''}</tr>`}
 function renderV3Activity(){const root=document.getElementById('v3Activity');if(!root)return;const days=[];for(let i=6;i>=0;i--){const d=new Date(Date.parse(today()+'T00:00Z')-i*86400000);const key=d.toISOString().slice(0,10);const ms=activity.get(key)||{};days.push({label:new Intl.DateTimeFormat(currentLang==='ar'?'ar-EG':currentLang==='zh'?'zh-CN':'en-US',{weekday:'short',timeZone:'UTC'}).format(d),ins:Number(ms.ins||0),outs:Number(ms.outs||0)})}const max=Math.max(1,...days.flatMap(d=>[d.ins,d.outs]));root.innerHTML=days.map(d=>'<div class="v3-day"><div class="v3-bars"><div class="v3-bar in" style="height:'+(d.ins/max*100)+'%" title="'+esc(tr('استلام')+': '+d.ins)+'"></div><div class="v3-bar out" style="height:'+(d.outs/max*100)+'%" title="'+esc(tr('صرف')+': '+d.outs)+'"></div></div><small>'+esc(d.label)+'</small></div>').join('')}
 function setV3Theme(dark){document.documentElement.dataset.theme=dark?'dark':'light';document.getElementById('themeToggle').setAttribute('aria-pressed',String(dark));try{localStorage.setItem('warehouse_theme_v3',dark?'dark':'light')}catch{}}
 try{setV3Theme(localStorage.getItem('warehouse_theme_v3')==='dark')}catch{}
@@ -280,12 +309,17 @@ function renderDashboard(){
   root.textContent=unitTotals(store).map(({unit,code,quantity})=>(code?code+' · ':'')+fmt(quantity)+' '+unitName(unit)).join(' · ')||'—';
  }
  loadDayMetrics();
+ const activeItems=items.filter(i=>i.active!==false);
+ document.getElementById('materialMetrics').innerHTML='<div class="report-stat"><span>'+esc(tr('نشط'))+'</span><strong>'+fmt(activeItems.length)+'</strong></div>'+
+ '<div class="report-stat"><span>'+esc(tr('غير نشط'))+'</span><strong>'+fmt(items.length-activeItems.length)+'</strong></div>'+
+ '<button class="btn" type="button" data-inventory-mode="zero">'+esc(tr('الأصناف بدون رصيد'))+' · '+fmt(items.filter(i=>balance(i.code,i.store)===0).length)+'</button>'+
+ '<button class="btn" type="button" data-inventory-mode="discrepancies">'+esc(tr('فروق الجرد'))+'</button>';
  const recent=[...data.moves].sort((a,b)=>(b.createdAt||b.date).localeCompare(a.createdAt||a.date)).slice(0,6);
  document.getElementById('recentMoves').innerHTML=recent.length?`<small class="wms-scroll-note">مرّر أفقيًا لعرض كل الأعمدة</small><div class="table-wrap" tabindex="0"><table class="table"><thead><tr><th>التاريخ</th><th>الحركة</th><th>المخزن</th><th>الكود</th><th>الصنف</th><th>الكمية</th><th>المنفّذ</th><th>بيانات التدقيق</th></tr></thead><tbody>${recent.map(m=>movementRow(m)).join('')}</tbody></table></div>`:empty('لا توجد حركات حتى الآن','ابدأ بإضافة صنف، ثم سجّل استلامًا أو صرفًا.','<button class="btn subtle" type="button" data-action="item">+ إضافة أول صنف</button>');
 }
 function renderStock(){
  const q=(document.getElementById('stockSearch')?.value||'').trim().toLowerCase();const sf=document.getElementById('stockStoreFilter')?.value||'all';const src=document.getElementById('stockSourceFilter')?.value||'all';const rows=stockItems(sf).filter(i=>(src==='all'||i.source===src)&&(!q||i.code.toLowerCase().includes(q)||[i.nameAr,i.nameEn,i.nameZh,i.name].filter(Boolean).some(n=>n.toLowerCase().includes(q)))).sort((a,b)=>a.code.localeCompare(b.code,'en'));const hasDemo=rows.some(i=>i.demo);stockPage=Math.min(stockPage,Math.max(0,Math.ceil(rows.length/PAGE)-1));const visibleRows=rows.slice(stockPage*PAGE,(stockPage+1)*PAGE);
- document.getElementById('stockTable').innerHTML=rows.length?`<small class="wms-scroll-note">مرّر أفقيًا لعرض كل الأعمدة</small><div class="table-wrap" tabindex="0"><table class="table"><thead><tr><th>كود الصنف</th><th>اسم الصنف</th><th>المخزن</th><th>المصدر</th><th>الرصيد</th>${hasDemo?'<th>إجراء</th>':''}</tr></thead><tbody>${visibleRows.map(i=>`<tr><td><button class="btn small code" type="button" data-card="${esc(i.code)}">${esc(i.code)}</button></td><td>${esc(itemNameFor(i))}</td><td>${esc(storeName(i.store))}</td><td>${pillSource(i.source)}</td><td><strong>${fmt(balance(i.code,i.store))}</strong> ${esc(unitName(i.unit))}</td>${hasDemo?`<td>${i.demo?`<button class="btn danger small" type="button" data-delete-demo="${esc(i.code)}">حذف تجريبي</button>`:'—'}</td>`:''}</tr>`).join('')}</tbody></table></div>`:empty(data.items.length?'لا توجد أصناف مطابقة':'قائمة الأصناف فارغة',data.items.length?'جرّب تعديل البحث أو الفلاتر.':'أضف الأصناف يدويًا الآن، أو حمّل قائمة الأكواد لاحقًا.','<button class="btn subtle" type="button" data-action="item">+ إضافة صنف</button>')
+ document.getElementById('stockTable').innerHTML=rows.length?`<small class="wms-scroll-note">مرّر أفقيًا لعرض كل الأعمدة</small><div class="table-wrap" tabindex="0"><table class="table"><thead><tr><th>كود الصنف</th><th>اسم الصنف</th><th>المخزن</th><th>المصدر</th><th>الرصيد</th>${hasDemo?'<th>إجراء</th>':''}</tr></thead><tbody>${visibleRows.map(i=>`<tr><td><button class="btn small code" type="button" data-card="${esc(i.code)}">${esc(i.code)}</button> ${copiedValueButton(i.code)} ${i.active===false?'<small>'+esc(tr('غير نشط'))+'</small>':''}</td><td>${esc(itemNameFor(i))}</td><td>${esc(storeName(i.store))}</td><td>${pillSource(i.source)}</td><td><strong>${fmt(balance(i.code,i.store))}</strong> ${esc(unitName(i.unit))}</td>${hasDemo?`<td>${i.demo?`<button class="btn danger small" type="button" data-delete-demo="${esc(i.code)}">حذف تجريبي</button>`:'—'}</td>`:''}</tr>`).join('')}</tbody></table></div>`:empty(data.items.length?'لا توجد أصناف مطابقة':'قائمة الأصناف فارغة',data.items.length?'جرّب تعديل البحث أو الفلاتر.':'أضف الأصناف يدويًا الآن، أو حمّل قائمة الأكواد لاحقًا.','<button class="btn subtle" type="button" data-action="item">+ إضافة صنف</button>')
  document.getElementById('stockTable').insertAdjacentHTML('beforeend',v4Pager('stock',stockPage,(stockPage+1)*PAGE<rows.length,rows.length));
 }
 function v4Pager(kind,page,more,total=null){return '<div class="v4-pager"><button class="btn small" type="button" data-v4-page="'+kind+':prev" '+(page===0?'disabled':'')+'>'+esc(tr('السابق'))+'</button><span>'+esc(tr('صفحة'))+' '+fmt(page+1)+(total===null?'':' / '+fmt(Math.max(1,Math.ceil(total/PAGE))))+'</span><button class="btn small" type="button" data-v4-page="'+kind+':next" '+(!more?'disabled':'')+'>'+esc(tr('التالي'))+'</button></div>'}
@@ -295,7 +329,7 @@ async function renderMoves(){
  const q=(document.getElementById('moveSearch').value||'').trim();
  const sf=document.getElementById('moveStoreFilter').value,tf=document.getElementById('moveTypeFilter').value;
  root.innerHTML='<div class="empty" role="status">'+esc(tr('جار المزامنة'))+'</div>';
- try{const raw=await v4Rpc('warehouse_v4_movements',{p_store:sf,p_type:tf,p_query:q,p_before_created:cursor?.created_at||null,p_before_id:cursor?.id||null,p_limit:PAGE+1});
+ try{const raw=await movementPage({p_store:sf,p_type:tf,p_query:q,...enhancementFilters()},cursor,PAGE+1);
  if(seq!==moveSeq||epoch!==sessionEpoch||currentPage!=='movements')return;
  const rows=raw.slice(0,PAGE).map(fromMoveRow);const more=raw.length>PAGE;
  moveCursors.length=movePage+1;if(more)moveCursors.push(raw[PAGE-1]);
@@ -334,7 +368,7 @@ async function renderReports(){
  }catch(error){if(seq===reportSeq&&epoch===sessionEpoch)document.getElementById('departmentReport').innerHTML=empty('تعذر تحميل بيانات المخازن.','جرّب تعديل البحث أو الفلاتر.')}
 }
 
-function renderAll(){renderDashboard();renderV3Activity();if(currentPage==='stock')renderStock();else if(currentPage==='movements')renderMoves();else if(currentPage==='reports')renderReports();else if(currentPage==='card')renderCard();else if(currentPage==='audit')renderAudit();applyAccess();applyLanguage()}
+function renderAll(){renderDashboard();renderV3Activity();if(currentPage==='stock')renderStock();else if(currentPage==='movements')renderMoves();else if(currentPage==='reports'){renderInventory();renderReports();}else if(currentPage==='card')renderCard();else if(currentPage==='audit')renderAudit();applyAccess();applyLanguage()}
 let modalReturnFocus;
 function openModal(title,subtitle,body,submitLabel,submitFn){modalReturnFocus=document.activeElement;const root=document.getElementById('modalRoot');root.className='';root.innerHTML=`<div class="modal-backdrop" role="presentation"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-head"><div><h2 id="modalTitle">${esc(title)}</h2><p>${esc(subtitle)}</p></div><button class="close" type="button" aria-label="إغلاق">×</button></div><form id="modalForm">${body}<div class="modal-footer"><button class="btn primary" type="submit">${esc(submitLabel)}</button><button class="btn" type="button" data-close>إلغاء</button></div></form></section></div>`;root.querySelector('.close').onclick=closeModal;root.querySelector('[data-close]').onclick=closeModal;root.querySelector('.modal-backdrop').addEventListener('click',e=>{if(e.target.classList.contains('modal-backdrop'))closeModal()});root.querySelector('#modalForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,button=form.querySelector('button[type=submit]');if(button.disabled)return;const fd=new FormData(form);button.disabled=true;try{await submitFn(fd)}catch(error){toast('تعذر الاتصال بقاعدة البيانات.',true)}finally{button.disabled=false}};root.querySelector('.modal').addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();return}
  if(e.key==='Tab'){
@@ -345,13 +379,13 @@ function openModal(title,subtitle,body,submitLabel,submitFn){modalReturnFocus=do
  }});applyLanguage();root.querySelector('input,select,button')?.focus()}
 function closeModal(){const r=document.getElementById('modalRoot');r.className='hidden';r.innerHTML='';modalReturnFocus?.focus();modalReturnFocus=null}
 function openItem(){if(!isAdmin())return;const body=`<div class="form-grid"><div class="field"><label for="itemCode">كود الصنف *</label><input id="itemCode" name="code" required maxlength="60" autocomplete="off" placeholder="مثال: 0060123456"></div><div class="field"><label for="itemNameAr">اسم الصنف بالعربية *</label><input id="itemNameAr" name="nameAr" required maxlength="120" placeholder="اسم واضح للصنف"></div><div class="field"><label for="itemNameEn">اسم الصنف بالإنجليزية</label><input id="itemNameEn" name="nameEn" maxlength="120" placeholder="Item name in English"></div><div class="field"><label for="itemNameZh">اسم الصنف بالصينية</label><input id="itemNameZh" name="nameZh" maxlength="120" placeholder="中文名称"></div><div class="field"><label for="itemSource">التصنيف *</label><select id="itemSource" name="source" required><option value="internal">تصنيع داخلي — بلاستيك فقط</option><option value="local">محلي</option><option value="imported">مستورد</option></select></div><div class="field"><label for="itemUnit">وحدة القياس</label><select id="itemUnit" name="unit"><option value="count">عدد</option><option value="kg">كجم</option><option value="g">جرام</option><option value="m">متر</option><option value="other">أخرى</option></select></div><div class="field full"><label>المخزن المرتبط</label><input id="autoStore" class="readonly" value="مخزن البلاستيك" readonly><small>يتحدد تلقائيًا حسب التصنيف: التصنيع الداخلي للبلاستيك في مخزن البلاستيك، والمحلي/المستورد في المخزن الرئيسي.</small></div><div class="form-tip">الكود فريد؛ لا يمكن إنشاء صنفين بالكود نفسه.</div></div>`;openModal('إضافة صنف','أدخل بيانات الصنف الأساسية.',body,'حفظ الصنف',async fd=>{const code=String(fd.get('code')||'').trim();const nameAr=String(fd.get('nameAr')||'').trim();const nameEn=String(fd.get('nameEn')||'').trim();const nameZh=String(fd.get('nameZh')||'').trim();const source=fd.get('source');if(!code||!nameAr)return toast('أدخل الكود واسم الصنف.',true);if(data.items.some(i=>i.code.toLowerCase()===code.toLowerCase()))return toast('هذا الكود مسجل بالفعل.',true);const itemSource=SOURCES[source];if(!itemSource)return toast('اختيار التصنيف غير صحيح.',true);const item={code,name:nameAr,nameAr,nameEn,nameZh,source,store:itemSource.store,unit:fd.get('unit')||'count',createdAt:new Date().toISOString()};const {error}=await supabaseClient.from('warehouse_items').insert(toItemRow(item));if(error)return toast(cloudErrorText(error,'تعذر حفظ الصنف في السحابة.'),true);closeModal();catalogDirty=true;await loadCloudData(true);toast('تمت إضافة الصنف.');});const src=document.getElementById('itemSource'),dest=document.getElementById('autoStore');for(const o of [...src.options])if(!canStore(SOURCES[o.value].store))o.remove();dest.value=storeName(SOURCES[src.value].store);src.onchange=()=>dest.value=storeName(SOURCES[src.value].store)}
-function openMovement(){if(!access)return;let movementRequest=null;if(!data.items.length){closeModal();return toast('أضف صنفًا أولًا قبل تسجيل الحركة.',true)}const body=`<div class="form-grid"><div class="field"><label for="moveStore">المخزن *</label><select id="moveStore" name="store"><option value="plastic">مخزن البلاستيك</option><option value="main">المخزن الرئيسي</option></select></div><div class="field"><label for="moveType">نوع الحركة *</label><select id="moveType" name="type"><option value="in">استلام</option><option value="out">صرف</option><option value="opening">رصيد افتتاحي</option></select></div><div class="field full"><label for="moveItemSearch">ابحث بالكود أو اسم الصنف</label><input id="moveItemSearch" type="search" autocomplete="off" placeholder="ابحث بالكود أو اسم الصنف"><label for="moveItem">الصنف / الكود *</label><select id="moveItem" name="code" required></select><small id="moveItemLimit"></small></div><div class="item-preview hidden" id="selectedItemPreview"><div><span>كود الصنف</span><strong class="code" id="selectedItemCode"></strong></div><div><span>اسم الصنف</span><strong id="selectedItemName"></strong></div></div><div class="field"><label for="moveQty">الكمية *</label><input id="moveQty" name="qty" type="number" min="0.000001" step="0.000001" required inputmode="decimal" placeholder="0"></div><div class="field"><label for="moveDate">التاريخ *</label><input id="moveDate" name="date" type="date" required value="${today()}"></div><div class="field hidden" id="departmentField"><label for="moveDepartment">القسم المستلم *</label><select id="moveDepartment" name="department"><option value="">اختر القسم</option>${DEPARTMENTS.map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join('')}</select></div><div class="field hidden" id="shiftField"><label for="moveShift">الوردية *</label><select id="moveShift" name="shift"><option value="">اختر الوردية</option><option value="صباحية">صباحية</option><option value="مسائية">مسائية</option></select></div><div class="field hidden" id="supplierField"><label for="moveSupplier">اسم المورد *</label><input id="moveSupplier" name="supplier" maxlength="200"></div><div class="field hidden" id="poField"><label for="movePO">رقم أمر الشراء (PO) *</label><input id="movePO" name="po" maxlength="100"></div><div class="form-tip" id="currentBalance">الرصيد الحالي: —</div><div class="form-tip">لا يوجد تحويل بين المخزنين. صرف المخزن يُسجل إلى أحد الأقسام المحددة.</div></div>`;openModal('تسجيل حركة مخزون','تُسجل كل حركة بتاريخها وتحدّث الرصيد تلقائيًا.',body,'حفظ الحركة',async fd=>{const store=fd.get('store'),type=fd.get('type'),code=fd.get('code'),qty=Number(fd.get('qty')),date=fd.get('date'),item=itemByCode(code);if(!item||item.store!==store)return toast('اختر صنفًا من المخزن المحدد.',true);if(!(qty>0)||!Number.isFinite(qty))return toast('أدخل كمية أكبر من صفر.',true);if(!date)return toast('أدخل تاريخ الحركة.',true);const department=String(fd.get('department')||'');const shift=String(fd.get('shift')||'');if(type==='out'&&!department)return toast('اختر القسم المستلم.',true);if(type==='in'&&store==='plastic'&&!shift)return toast('اختر الوردية.',true);if(!canStore(store)||(!isAdmin()&&type!=='out'))return toast('غير مصرح بهذه العملية.',true);const external=type==='in'&&store==='main',supplier=external?String(fd.get('supplier')||'').trim():null,po=external?String(fd.get('po')||'').trim():null;if(external&&(!supplier||!po))return toast('أدخل اسم المورد ورقم أمر الشراء.',true);const payload={p_code:code,p_store:store,p_type:type,p_quantity:qty,p_movement_date:date,p_department:department||null,p_shift:shift||null,p_supplier_name:supplier,p_po_number:po};const fingerprint=JSON.stringify(payload);if(!movementRequest||movementRequest.fingerprint!==fingerprint)movementRequest={fingerprint,id:crypto.randomUUID()};const {error}=await supabaseClient.rpc('record_warehouse_movement_v21',{...payload,p_request_id:movementRequest.id});if(error)return toast(cloudErrorText(error,'تعذر تسجيل الحركة في السحابة.'),true);closeModal();const refreshed=await loadCloudData(true,code);toast(refreshed?'تم تسجيل الحركة وتحديث الرصيد.':'تم حفظ الحركة؛ أعد المزامنة لتحديث الرصيد.',!refreshed);});
+function openMovement(){if(!access)return;let movementRequest=null;if(!data.items.length){closeModal();return toast('أضف صنفًا أولًا قبل تسجيل الحركة.',true)}const body=`<div class="form-grid"><div class="field"><label for="moveStore">المخزن *</label><select id="moveStore" name="store"><option value="plastic">مخزن البلاستيك</option><option value="main">المخزن الرئيسي</option></select></div><div class="field"><label for="moveType">نوع الحركة *</label><select id="moveType" name="type"><option value="in">استلام</option><option value="out">صرف</option><option value="opening">رصيد افتتاحي</option></select></div><div class="field full"><label for="moveItemSearch">ابحث بالكود أو اسم الصنف</label><input id="moveItemSearch" type="search" autocomplete="off" placeholder="ابحث بالكود أو اسم الصنف"><label for="moveItem">الصنف / الكود *</label><select id="moveItem" name="code" required></select><small id="moveItemLimit"></small></div><div class="item-preview hidden" id="selectedItemPreview"><div><span>كود الصنف</span><strong class="code" id="selectedItemCode"></strong></div><div><span>اسم الصنف</span><strong id="selectedItemName"></strong></div></div><div class="field"><label for="moveQty">الكمية *</label><input id="moveQty" name="qty" type="number" min="0.000001" step="0.000001" required inputmode="decimal" placeholder="0"></div><div class="field"><label for="moveDate">التاريخ *</label><input id="moveDate" name="date" type="date" required value="${today()}" max="${today()}"></div><label class="field"><span>مرجع خارجي (اختياري)</span><input name="external" maxlength="200"></label><div class="field hidden" id="departmentField"><label for="moveDepartment">القسم المستلم *</label><select id="moveDepartment" name="department"><option value="">اختر القسم</option>${DEPARTMENTS.map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join('')}</select></div><div class="field hidden" id="shiftField"><label for="moveShift">الوردية *</label><select id="moveShift" name="shift"><option value="">اختر الوردية</option><option value="صباحية">صباحية</option><option value="مسائية">مسائية</option></select></div><div class="field hidden" id="supplierField"><label for="moveSupplier">اسم المورد *</label><input id="moveSupplier" name="supplier" maxlength="200"></div><div class="field hidden" id="poField"><label for="movePO">رقم أمر الشراء (PO) *</label><input id="movePO" name="po" maxlength="100"></div><div class="form-tip" id="currentBalance">الرصيد الحالي: —</div><div class="form-tip">لا يوجد تحويل بين المخزنين. صرف المخزن يُسجل إلى أحد الأقسام المحددة.</div></div>`;openModal('تسجيل حركة مخزون','تُسجل كل حركة بتاريخها وتحدّث الرصيد تلقائيًا.',body,'حفظ الحركة',async fd=>{const store=fd.get('store'),type=fd.get('type'),code=fd.get('code'),qty=Number(fd.get('qty')),date=fd.get('date'),item=itemByCode(code);if(!item||item.store!==store)return toast('اختر صنفًا من المخزن المحدد.',true);if(!(qty>0)||!Number.isFinite(qty))return toast('أدخل كمية أكبر من صفر.',true);if(!date)return toast('أدخل تاريخ الحركة.',true);const department=String(fd.get('department')||'');const shift=String(fd.get('shift')||'');if(type==='out'&&!department)return toast('اختر القسم المستلم.',true);if(type==='in'&&store==='plastic'&&!shift)return toast('اختر الوردية.',true);if(!canStore(store)||(!isAdmin()&&type!=='out'))return toast('غير مصرح بهذه العملية.',true);const external=type==='in'&&store==='main',supplier=external?String(fd.get('supplier')||'').trim():null,po=external?String(fd.get('po')||'').trim():null;if(external&&(!supplier||!po))return toast('أدخل اسم المورد ورقم أمر الشراء.',true);const payload={p_code:code,p_store:store,p_type:type,p_quantity:qty,p_movement_date:date,p_department:department||null,p_shift:shift||null,p_supplier_name:supplier,p_po_number:po};const ext=String(fd.get('external')||'').trim();if(ext)payload.p_external=ext;const fingerprint=JSON.stringify(payload);if(!movementRequest||movementRequest.fingerprint!==fingerprint)movementRequest={fingerprint,id:crypto.randomUUID()};const {error}=await supabaseClient.rpc(ext?'warehouse_v432_record':'record_warehouse_movement_v21',{...payload,p_request_id:movementRequest.id});if(error)return toast(movementError(error,'تعذر تسجيل الحركة في السحابة.'),true);closeModal();const refreshed=await loadCloudData(true,code);toast(refreshed?'تم تسجيل الحركة وتحديث الرصيد.':'تم حفظ الحركة؛ أعد المزامنة لتحديث الرصيد.',!refreshed);});
  const storeEl=document.getElementById('moveStore'),typeEl=document.getElementById('moveType'),itemEl=document.getElementById('moveItem'),dept=document.getElementById('departmentField'),shift=document.getElementById('shiftField');
- function refreshOptions(){const store=storeEl.value,search=document.getElementById('moveItemSearch').value.trim().toLowerCase(),selected=itemEl.value;const matches=data.items.filter(i=>i.store===store&&(!search||[i.code,i.nameAr,i.nameEn,i.nameZh].some(x=>String(x||'').toLowerCase().includes(search))));const visible=matches.slice(0,PAGE);itemEl.innerHTML='<option value="">'+esc(tr('اختر الصنف'))+'</option>'+visible.map(i=>`<option value="${esc(i.code)}">${esc(i.code)} — ${esc(itemNameFor(i))}</option>`).join('');if(visible.some(i=>i.code===selected))itemEl.value=selected;document.getElementById('moveItemLimit').textContent=matches.length>PAGE?tr('استخدم البحث لعرض باقي الأصناف.'):'';refreshConditional()}
+ function refreshOptions(){const store=storeEl.value,search=document.getElementById('moveItemSearch').value.trim().toLowerCase(),selected=itemEl.value;const matches=data.items.filter(i=>i.active!==false&&i.store===store&&(!search||[i.code,i.nameAr,i.nameEn,i.nameZh].some(x=>String(x||'').toLowerCase().includes(search))));const visible=matches.slice(0,PAGE);itemEl.innerHTML='<option value="">'+esc(tr('اختر الصنف'))+'</option>'+visible.map(i=>`<option value="${esc(i.code)}">${esc(i.code)} — ${esc(itemNameFor(i))}</option>`).join('');if(visible.some(i=>i.code===selected))itemEl.value=selected;document.getElementById('moveItemLimit').textContent=matches.length>PAGE?tr('استخدم البحث لعرض باقي الأصناف.'):'';refreshConditional()}
  function refreshConditional(){const type=typeEl.value;const external=type==='in'&&storeEl.value==='main';for(const [field,input] of [['supplierField','moveSupplier'],['poField','movePO']]){document.getElementById(field).classList.toggle('hidden',!external);document.getElementById(input).required=external}dept.classList.toggle('hidden',type!=='out');shift.classList.toggle('hidden',!(type==='in'&&storeEl.value==='plastic'));document.getElementById('moveDepartment').required=type==='out';document.getElementById('moveShift').required=type==='in'&&storeEl.value==='plastic';refreshBalance()}
  function refreshBalance(){const i=itemByCode(itemEl.value);document.getElementById('currentBalance').textContent=i?`${tr('الرصيد الحالي:')} ${fmt(balance(i.code,i.store))} ${unitName(i.unit)}`:tr('اختر الصنف لعرض الرصيد الحالي.');const preview=document.getElementById('selectedItemPreview');preview.classList.toggle('hidden',!i);if(i){document.getElementById('selectedItemCode').textContent=i.code;document.getElementById('selectedItemName').textContent=itemNameFor(i)}}
  for(const o of [...storeEl.options])if(!canStore(o.value))o.remove();if(!isAdmin())for(const o of [...typeEl.options])if(o.value!=='out')o.remove();document.getElementById('moveItemSearch').oninput=refreshOptions;storeEl.onchange=()=>{document.getElementById('moveItemSearch').value='';refreshOptions()};typeEl.onchange=refreshConditional;itemEl.onchange=refreshBalance;refreshOptions();}
-async function fullExport(filters={}){const epoch=sessionEpoch;if(!isAdmin())throw Error('NOT_AUTHORIZED');const {data:member,error}=await supabaseClient.rpc('my_warehouse_access');if(error||member?.role!=='admin'||epoch!==sessionEpoch)throw Error('NOT_AUTHORIZED');const rows=[];let cursor=null;for(;;){const part=await v4Rpc('warehouse_v4_movements',{p_store:'all',p_type:'all',p_query:'',p_before_created:cursor?.created_at||null,p_before_id:cursor?.id||null,p_limit:1000,...filters});if(epoch!==sessionEpoch||!isAdmin())throw Error('NOT_AUTHORIZED');rows.push(...part.map(fromMoveRow));if(part.length<1000)break;cursor=part[part.length-1]}return rows}
+async function fullExport(filters={}){const epoch=sessionEpoch;if(!isAdmin())throw Error('NOT_AUTHORIZED');const {data:member,error}=await supabaseClient.rpc('my_warehouse_access');if(error||member?.role!=='admin'||epoch!==sessionEpoch)throw Error('NOT_AUTHORIZED');const rows=[];let cursor=null;for(;;){const part=await movementPage({p_store:'all',p_type:'all',p_query:'',...filters},cursor,1000);if(epoch!==sessionEpoch||!isAdmin())throw Error('NOT_AUTHORIZED');rows.push(...part.map(fromMoveRow));if(part.length<1000)break;cursor=part[part.length-1]}return reconcileLegacy(rows)}
 async function withExport(run,filters={}){if(exportBusy||!isAdmin())return;exportBusy=true;const epoch=sessionEpoch;toast('جار تجهيز التصدير');try{const moves=await fullExport(filters);if(epoch===sessionEpoch&&isAdmin())await run(moves)}catch(error){if(epoch===sessionEpoch)toast('تعذر تحميل بيانات المخازن.',true)}finally{exportBusy=false}}
 function exportJSON(){withExport(async moves=>{
  const epoch=sessionEpoch;
@@ -360,10 +394,10 @@ function exportJSON(){withExport(async moves=>{
  do {
   const page=await fetchAudit({},cursor);
   if(epoch!==sessionEpoch||!isAdmin())return;
-  events.push(...page.slice(0,100).filter(row=>['item_added','access_changed','count_matched'].includes(row.kind)));
+  events.push(...page.slice(0,100).filter(row=>['item_added','access_changed','count_matched',...Object.keys(auditLabels432)].includes(row.kind)));
   cursor=page.length>100?page[99]:null;
  }while(cursor);
- const payload={schemaVersion:'4.3.1',kind:'application-data-export',exportedAt:new Date().toISOString(),
+ const payload={schemaVersion:'4.3.2',kind:'application-data-export',exportedAt:new Date().toISOString(),
   warehouseScope:access.scope,items:data.items,balances:data.items.map(i=>({code:i.code,store:i.store,balance:balance(i.code,i.store)})),
   movements:moves.map(m=>({...m,classification:movementClassification(m),signedQuantity:signedQuantity(m)})),auditEvents:events};
  download(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),'REF-WMS-application-data-'+today()+'.json');
@@ -427,16 +461,16 @@ function exportCSV(){
  withExport(moves=>download(new Blob([RefWmsXlsx.csv([exportHeaders(movementColumns),...moves.map(movementExportRow)])],
   {type:'text/csv;charset=utf-8'}),'REF-WMS-movements-'+today()+'.csv'),movementFilters());
 }
-function applyAccess(){for(const el of document.querySelectorAll('[data-action="count"],[data-action="adjust"],[data-page="audit"]'))el.classList.toggle('hidden',!isAdmin());const role=document.getElementById('v3UserRole'),scope=document.getElementById('v3UserScope');role.textContent=isAdmin()?tr('مسؤول'):tr('أمين مخزن');scope.textContent=access?.scope==='all'?tr('جميع المخازن'):access?.scope?storeName(access.scope):'';for(const e of document.querySelectorAll('[data-action="item"],[data-action="backup"],[data-action="export-csv"],[data-action="moves-xlsx"],[data-action="consumption-xlsx"],[data-action="excel-import"]'))e.classList.toggle('hidden',!isAdmin());for(const e of document.querySelectorAll('[data-action="users"]'))e.classList.toggle('hidden',!canManage());for(const [id,store] of [['statPlasticItems','plastic'],['plasticQty','plastic'],['statMainItems','main'],['mainQty','main']])document.getElementById(id)?.closest('article')?.classList.toggle('hidden',!canStore(store));for(const id of ['stockStoreFilter','moveStoreFilter']){const e=document.getElementById(id);if(e){for(const o of e.options)o.disabled=o.value!=='all'&&!canStore(o.value);if(e.selectedOptions[0]?.disabled)e.value='all'}}}
-async function openUsers(){if(!canManage())return;const {data:rows,error}=await supabaseClient.rpc('warehouse_list_users');if(error)return toast('غير مصرح بهذه العملية.',true);const {data:session}=await supabaseClient.auth.getSession();const own=session?.session?.user?.id;const others=(rows||[]).filter(r=>r.user_id!==own);const body='<div class="form-grid"><div class="field full"><label for="permUser">المستخدم</label><select id="permUser" name="user" required><option value="">اختر المستخدم</option>'+others.map(r=>'<option value="'+esc(r.user_id)+'">'+esc(r.email||r.user_id)+'</option>').join('')+'</select></div><div class="field"><label for="permRole">الصلاحية</label><select id="permRole" name="role"><option value="storekeeper">أمين مخزن</option><option value="admin">مسؤول</option></select></div><div class="field"><label for="permScope">نطاق المخزن</label><select id="permScope" name="scope"><option value="main">مخزن رئيسي</option><option value="plastic">مخزن البلاستيك</option><option value="all">جميع المخازن</option></select></div><div class="field"><label><input type="checkbox" id="permActive" name="active"> نشط</label></div></div><button type="button" class="btn" data-action="employee-names">أسماء الموظفين</button>';openModal('إدارة المستخدمين','أنشئ حساب المستخدم في Supabase Auth أولاً.',body,'حفظ',async fd=>{const {error}=await supabaseClient.rpc('warehouse_set_user',{p_user_id:fd.get('user'),p_role:fd.get('role'),p_scope:fd.get('scope'),p_active:fd.has('active')});if(error)return toast('غير مصرح بهذه العملية.',true);closeModal();toast('تم تحديث الصلاحيات.');});document.getElementById('permUser').onchange=e=>{const r=others.find(x=>x.user_id===e.target.value);document.getElementById('permRole').value=r?.role||'storekeeper';document.getElementById('permScope').value=r?.warehouse_scope||'main';document.getElementById('permActive').checked=!!r?.active;};}
-function handleAction(action){if(action==='users'){if(canManage())openUsers();return}if(action==='employee-names'){if(canManage())openEmployeeNames();return}if(!access)return;if(['item','backup','export-csv','moves-xlsx','consumption-xlsx','excel-import'].includes(action)&&!isAdmin())return;if(action==='item')openItem();if(action==='movement')openMovement();if(action==='backup')exportJSON();if(action==='export-csv')exportCSV();if(action==='moves-xlsx')exportMovementExcel();if(action==='consumption-xlsx')exportConsumption();if(action==='stock-xlsx')openStockExport();if(action==='excel-import')openExcelImport();if(action==='count')openCount();if(action==='adjust'&&cardCode)openCount(itemByCode(cardCode));}
+function applyAccess(){for(const el of document.querySelectorAll('[data-action="count"],[data-action="adjust"],[data-action="edit-card"],[data-page="audit"]'))el.classList.toggle('hidden',!isAdmin());const role=document.getElementById('v3UserRole'),scope=document.getElementById('v3UserScope');role.textContent=isAdmin()?tr('مسؤول'):tr('أمين مخزن');scope.textContent=access?.scope==='all'?tr('جميع المخازن'):access?.scope?storeName(access.scope):'';for(const e of document.querySelectorAll('[data-action="item"],[data-action="backup"],[data-action="export-csv"],[data-action="moves-xlsx"],[data-action="consumption-xlsx"],[data-action="excel-import"]'))e.classList.toggle('hidden',!isAdmin());for(const e of document.querySelectorAll('[data-action="users"]'))e.classList.toggle('hidden',!canManage());for(const [id,store] of [['statPlasticItems','plastic'],['plasticQty','plastic'],['statMainItems','main'],['mainQty','main']])document.getElementById(id)?.closest('article')?.classList.toggle('hidden',!canStore(store));for(const id of ['stockStoreFilter','moveStoreFilter']){const e=document.getElementById(id);if(e){for(const o of e.options)o.disabled=o.value!=='all'&&!canStore(o.value);if(e.selectedOptions[0]?.disabled)e.value='all'}}}
+async function openUsers(){if(!canManage())return;const {data:rows,error}=await supabaseClient.rpc('warehouse_list_users');if(error)return toast('غير مصرح بهذه العملية.',true);const {data:session}=await supabaseClient.auth.getSession();const own=session?.session?.user?.id;const others=(rows||[]).filter(r=>r.user_id!==own);const body='<div class="form-grid"><div class="field full"><label for="permUser">المستخدم</label><select id="permUser" name="user" required><option value="">اختر المستخدم</option>'+others.map(r=>'<option value="'+esc(r.user_id)+'">'+esc(r.email||r.user_id)+'</option>').join('')+'</select></div><div class="field"><label for="permRole">الصلاحية</label><select id="permRole" name="role"><option value="storekeeper">أمين مخزن</option><option value="admin">مسؤول</option></select></div><div class="field"><label for="permScope">نطاق المخزن</label><select id="permScope" name="scope"><option value="main">مخزن رئيسي</option><option value="plastic">مخزن البلاستيك</option><option value="all">جميع المخازن</option></select></div><div class="field"><label><input type="checkbox" id="permActive" name="active"> نشط</label></div></div><button type="button" class="btn" data-action="employee-names">أسماء الموظفين</button><button type="button" class="btn" data-action="periods">الفترات المخزنية</button>';openModal('إدارة المستخدمين','أنشئ حساب المستخدم في Supabase Auth أولاً.',body,'حفظ',async fd=>{const {error}=await supabaseClient.rpc('warehouse_set_user',{p_user_id:fd.get('user'),p_role:fd.get('role'),p_scope:fd.get('scope'),p_active:fd.has('active')});if(error)return toast('غير مصرح بهذه العملية.',true);closeModal();toast('تم تحديث الصلاحيات.');});document.getElementById('permUser').onchange=e=>{const r=others.find(x=>x.user_id===e.target.value);document.getElementById('permRole').value=r?.role||'storekeeper';document.getElementById('permScope').value=r?.warehouse_scope||'main';document.getElementById('permActive').checked=!!r?.active;};}
+function handleAction(action){if(action==='periods'){openPeriods();return}if(action==='edit-card'){openMaterialEditor(cardCode);return}if(action==='users'){if(canManage())openUsers();return}if(action==='employee-names'){if(canManage())openEmployeeNames();return}if(!access)return;if(['item','backup','export-csv','moves-xlsx','consumption-xlsx','excel-import'].includes(action)&&!isAdmin())return;if(action==='item')openItem();if(action==='movement')openMovement();if(action==='backup')exportJSON();if(action==='export-csv')exportCSV();if(action==='moves-xlsx')exportMovementExcel();if(action==='consumption-xlsx')exportConsumption();if(action==='stock-xlsx')openStockExport();if(action==='excel-import')openExcelImport();if(action==='count')openCount();if(action==='adjust'&&cardCode)openCount(itemByCode(cardCode));}
 document.addEventListener('click',e=>{
  const card=e.target.closest('[data-card]');if(card){showCard(card.dataset.card);return}
  const reverse=e.target.closest('[data-reverse]');if(reverse){openReversal(reverse.dataset.reverse,reverse.dataset.code);return}
  const cardExport=e.target.closest('#cardExport');if(cardExport){exportCard(cardExport);return}
  const exportButton=e.target.closest('#auditExport');if(exportButton){exportAudit(exportButton);return}
- const pg=e.target.closest('[data-v4-page]');if(pg){if(pg.disabled)return;const [kind,dir]=pg.dataset.v4Page.split(':'),delta=dir==='next'?1:-1;if(kind==='card'){cardPage=Math.max(0,cardPage+delta);renderCard()}else if(kind==='audit'){auditPage=Math.max(0,auditPage+delta);renderAudit()}else if(kind==='stock'){stockPage=Math.max(0,stockPage+delta);renderStock();applyLanguage()}else if(kind==='moves'){movePage=Math.max(0,movePage+delta);renderMoves()}else if(kind==='reports'){reportPage=Math.max(0,reportPage+delta);renderReports()}return}const a=e.target.closest('[data-action]');if(a){handleAction(a.dataset.action);return}const p=e.target.closest('[data-page]');if(p)setPage(p.dataset.page)});
-for(const id of ['stockSearch','stockStoreFilter','stockSourceFilter'])document.getElementById(id).addEventListener(id==='stockSearch'?'input':'change',()=>{stockPage=0;renderStock();applyLanguage()});function resetMovePage(){moveSeq++;movePage=0;moveCursors=[null];clearTimeout(moveTimer);moveTimer=setTimeout(renderMoves,250)}for(const id of ['moveSearch','moveStoreFilter','moveTypeFilter'])document.getElementById(id).addEventListener(id==='moveSearch'?'input':'change',resetMovePage);for(const id of ['reportFrom','reportTo'])document.getElementById(id).addEventListener('change',()=>{reportPage=0;renderReports()});document.getElementById('languageSelect').addEventListener('change',e=>{currentLang=e.target.value;localStorage.setItem('warehouse_app_lang',currentLang);setPage(currentPage)});document.getElementById('authLanguageSelect').addEventListener('change',e=>{currentLang=e.target.value;localStorage.setItem('warehouse_app_lang',currentLang);applyLanguage()});document.getElementById('loginForm').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.currentTarget),button=document.getElementById('loginButton');button.disabled=true;setAuthStatus('جار المزامنة');const {error}=await supabaseClient.auth.signInWithPassword({email:String(fd.get('email')||'').trim(),password:String(fd.get('password')||'')});button.disabled=false;if(error){setAuthStatus('بيانات الدخول غير صحيحة أو الحساب غير مفعل.',true);return}await enterCloudSession()});document.getElementById('logoutButton').addEventListener('click',signOut);window.addEventListener('online',()=>{if(cloudReady){catalogDirty=true;loadCloudData(true)}});window.addEventListener('offline',()=>setSyncStatus('اتصال منقطع',true));window.addEventListener('focus',()=>{if(cloudReady){catalogDirty=true;scheduleCloudReload()}});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cloudReady){catalogDirty=true;scheduleCloudReload()}});
+ const pg=e.target.closest('[data-v4-page]');if(pg){if(pg.disabled)return;const [kind,dir]=pg.dataset.v4Page.split(':'),delta=dir==='next'?1:-1;if(kind==='inventory'){inventoryPage=Math.max(0,inventoryPage+delta);renderInventory()}else if(kind==='card'){cardPage=Math.max(0,cardPage+delta);renderCard()}else if(kind==='audit'){auditPage=Math.max(0,auditPage+delta);renderAudit()}else if(kind==='stock'){stockPage=Math.max(0,stockPage+delta);renderStock();applyLanguage()}else if(kind==='moves'){movePage=Math.max(0,movePage+delta);renderMoves()}else if(kind==='reports'){reportPage=Math.max(0,reportPage+delta);renderReports()}return}const a=e.target.closest('[data-action]');if(a){handleAction(a.dataset.action);return}const p=e.target.closest('[data-page]');if(p)setPage(p.dataset.page)});
+for(const id of ['stockSearch','stockStoreFilter','stockSourceFilter'])document.getElementById(id).addEventListener(id==='stockSearch'?'input':'change',()=>{stockPage=0;renderStock();applyLanguage()});function resetMovePage(){moveSeq++;movePage=0;moveCursors=[null];clearTimeout(moveTimer);moveTimer=setTimeout(renderMoves,250)}for(const id of ['moveSearch','moveStoreFilter','moveTypeFilter','advancedCodes','advancedFrom','advancedTo'])document.getElementById(id).addEventListener(['moveSearch','advancedCodes'].includes(id)?'input':'change',resetMovePage);for(const id of ['reportFrom','reportTo'])document.getElementById(id).addEventListener('change',()=>{reportPage=0;renderReports()});document.getElementById('languageSelect').addEventListener('change',e=>{currentLang=e.target.value;localStorage.setItem('warehouse_app_lang',currentLang);setPage(currentPage)});document.getElementById('authLanguageSelect').addEventListener('change',e=>{currentLang=e.target.value;localStorage.setItem('warehouse_app_lang',currentLang);applyLanguage()});document.getElementById('loginForm').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.currentTarget),button=document.getElementById('loginButton');button.disabled=true;setAuthStatus('جار المزامنة');const {error}=await supabaseClient.auth.signInWithPassword({email:String(fd.get('email')||'').trim(),password:String(fd.get('password')||'')});button.disabled=false;if(error){setAuthStatus('بيانات الدخول غير صحيحة أو الحساب غير مفعل.',true);return}await enterCloudSession()});document.getElementById('logoutButton').addEventListener('click',signOut);window.addEventListener('online',()=>{if(cloudReady){catalogDirty=true;loadCloudData(true)}});window.addEventListener('offline',()=>setSyncStatus('اتصال منقطع',true));window.addEventListener('focus',()=>{if(cloudReady){catalogDirty=true;scheduleCloudReload()}});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cloudReady){catalogDirty=true;scheduleCloudReload()}});
 const v43Labels = {
  'التدقيق':['Audit','审计'],
  'تصدير بيانات التطبيق':['Export application data','导出应用数据'],
@@ -479,7 +513,9 @@ for (const [key,[en,zh]] of Object.entries(v43Labels)) {
  I18N.en[key]=en;
  I18N.zh[key]=zh;
 }
-const countHeaders=['code','store','physical_count','reference','reason'];
+const legacyCountHeaders=['code','store','physical_count','reference','reason'];
+const countHeaders=['code','store','physical_count','external_reference','reason','notes'];
+async function readCountFile(file){try{return await RefWmsImport.read(file,countHeaders,500)}catch(error){if(!error.message.includes('headers'))throw error;return RefWmsImport.read(file,legacyCountHeaders,500)}}
 const auditKinds={in:'استلام',out:'صرف',opening:'الرصيد الافتتاحي',reversal:'العكس',adjustment:'التسوية',
  item_added:'إضافة صنف',access_changed:'تغيير الصلاحيات',count_matched:'جرد مطابق'};
 
@@ -512,6 +548,7 @@ function openReversal(id,code,refresh){
    if(refresh)refresh();
   });
 }
+const cardRows=new Map();
 let cardCode=null,cardPage=0,cardSequence=0;
 function showCard(code){
  if(!itemByCode(code))return;
@@ -532,17 +569,19 @@ async function renderCard(){
    v4Rpc('warehouse_v43_card_totals',{p_code:item.code,p_store:item.store})
   ]);
   if(sequence!==cardSequence||epoch!==sessionEpoch||currentPage!=='card')return;
+  cardRows.clear();
   const rows=response.slice(0,100).map(raw=>{
    const m=fromMoveRow(raw);
-   return [esc(formatDate(m.date)),esc(v43Time(m.createdAt)),movementBadge(m),
+   cardRows.set(m.id,m);
+   return [copiedValue(m.internalReference),esc(formatDate(m.date)),esc(v43Time(m.createdAt)),movementBadge(m),
     esc(fmt(signedQuantity(m))),esc(fmt(raw.balance_before)),esc(fmt(raw.balance_after)),
-    esc(employeeName(m.employee)),movementDetails(m),movementCorrection(m)];
+    esc(employeeCaption(m)),movementDetails(m),movementCorrection(m)+' <button type="button" class="btn small" data-print-movement="'+esc(m.id)+'">'+esc(tr('طباعة المستند'))+'</button>'];
   });
   const metrics={balance:'الرصيد الحالي:',opening:'الرصيد الافتتاحي',receipts:'استلام',issues:'صرف',
    reversals:'صافي العكس',adjustments:'صافي التسويات'};
   root.innerHTML='<p>'+[item.nameAr,item.nameEn,item.nameZh,storeName(item.store),unitName(item.unit)].filter(Boolean).map(esc).join(' · ')+'</p>'+
    metricsGrid(metrics,summary)+
-   v43Table(['التاريخ','التوقيت','الحركة','الكمية','الرصيد قبل الحركة','الرصيد بعد الحركة','المنفّذ','بيانات التدقيق','إجراء'],rows)+
+   v43Table(['المرجع الداخلي','التاريخ','التوقيت','الحركة','الكمية','الرصيد قبل الحركة','الرصيد بعد الحركة','المنفّذ','بيانات التدقيق','إجراء'],rows)+
    v4Pager('card',cardPage,response.length>100);
   applyLanguage();
  }catch(error){
@@ -556,10 +595,13 @@ function openCount(item=null){
  const details=item?
   '<p>'+[item.code,itemNameFor(item),storeName(item.store),unitName(item.unit)].map(esc).join(' · ')+'</p>'+
   '<div id="countSummary" aria-live="polite"><span>الرصيد المسجل <strong id="countSystem"></strong></span>'+
-  '<span>الفرق <strong id="countDifference"></strong></span><span>نوع التسوية <strong id="countDirection"></strong></span></div>'+
+  '<span>الفرق <strong id="countDifference"></strong></span><span>نوع التسوية <strong id="countDirection"></strong></span> <span>رصيد الإقفال <strong id="countAfter"></strong></span></div>'+
   '<label class="field"><span>العد الفعلي</span><input name="physical_count" type="number" min="0" step="0.000001" required></label>'+
-  '<label class="field"><span>المرجع</span><input name="reference" maxlength="200" required></label>'+
-  '<label class="field"><span>السبب</span><textarea name="reason" maxlength="500" required></textarea></label>':
+  '<label class="field"><span>مرجع خارجي (اختياري)</span><input name="reference" maxlength="200"></label>'+
+  '<label class="field"><span>اختر سبب التسوية</span><select name="category"><option value="">اختر سبب التسوية</option>'+countReasons.map(([key,label])=>'<option value="'+key+'">'+esc(label)+'</option>').join('')+'</select></label>'+
+  '<label class="field"><span>السبب</span><textarea name="reason" maxlength="500" required></textarea></label>'+
+  '<label class="field"><span>ملاحظات</span><textarea name="notes" maxlength="500"></textarea></label>'+
+  '<p>إذا عرفت الحركة الخاطئة، اعكسها من بطاقة الصنف.</p><p>المرجع الداخلي · يُخصص المرجع عند الاعتماد</p><p id="countEmployee"></p>':
   '<label class="field"><span>استيراد Excel</span><input name="file" type="file" accept=".xlsx" required></label>'+
   '<button class="btn small" type="button" id="countTemplate">تحميل القالب</button>';
  openModal(tr(item?'التسوية':'الجرد'),item?item.code+' · '+itemNameFor(item):'',details+
@@ -572,17 +614,23 @@ function openCount(item=null){
    status.textContent=tr('جار المزامنة');
    previewPanel.replaceChildren();
    try{
-    const rows=item?[{...Object.fromEntries(fd),code:item.code,store:item.store}]:
-     (await RefWmsImport.read(fd.get('file'),countHeaders,500)).map((row,i)=>({...row,row:i+2}));
+    const rows=item?[{...Object.fromEntries(fd),reason:fd.get('category')||fd.get('reason'),code:item.code,store:item.store}]:
+     (await readCountFile(fd.get('file'))).map((row,i)=>({...row,row:i+2}));
     const result=await v4Rpc('warehouse_v43_preview_counts',{p_rows:rows});
     if(!form.isConnected||currentRevision!==revision)return;
     showPreview(result);
+    if(item)document.getElementById('countEmployee').textContent=tr('المنفّذ')+' · '+employeeName(result.employee_names);
     if(!errors.length){pending={p_batch:crypto.randomUUID(),p_rows:result.rows};confirmButton.disabled=false}
    }catch(error){status.textContent=error.message||tr('تعذر تحميل بيانات المخازن.')}
   });
  form=document.getElementById('modalForm');
  confirmButton=document.getElementById('countConfirm');
  status=document.getElementById('countStatus');
+ if(item)form.elements.category.addEventListener('change',()=>{
+  const reason=form.elements.category.value;
+  if(reason)form.elements.reason.value=adjustmentReason(reason);
+  form.elements.notes.required=reason==='other';
+ });
  previewPanel=document.getElementById('countPreview');
  const errorsButton=document.getElementById('countErrors');
  function refreshDifference(){
@@ -590,6 +638,7 @@ function openCount(item=null){
   const input=form.elements.physical_count;
   const difference=input.value===''?null:Math.round((input.valueAsNumber-systemBalance)*1e6)/1e6;
   document.getElementById('countSystem').textContent=fmt(systemBalance);
+  document.getElementById('countAfter').textContent=difference===null?'—':fmt(input.valueAsNumber);
   const differenceField=document.getElementById('countDifference');
   differenceField.textContent=difference===null?'—':fmt(difference);
   differenceField.className=difference<0?'wms-shortage':difference>0?'wms-surplus':'';
@@ -630,10 +679,11 @@ function openCount(item=null){
    catalogDirty=true;
    await loadCloudData(true);
    if(currentPage==='card')renderCard();
-   toast('تم اعتماد الجرد');
+   const refs=result.references?.flatMap(r=>[r.count_reference,r.transaction_reference].filter(Boolean))||[];
+   toast(tr('تم اعتماد الجرد')+(refs.length?' · '+refs.slice(0,2).join(' / '):''));
   }catch(error){
    if(error.message?.includes('STALE_BALANCE')){status.textContent=tr('تغيّر الرصيد. أعد المعاينة.');pending=null}
-   else status.textContent=tr('فشل الاعتماد. يمكنك إعادة المحاولة.');
+   else status.textContent=movementErrors.PERIOD_CLOSED&&error.message?.includes('PERIOD_CLOSED')?tr(movementErrors.PERIOD_CLOSED):tr('فشل الاعتماد. يمكنك إعادة المحاولة.');
   }finally{fields.forEach(el=>{el.disabled=false});confirmButton.disabled=!pending;previewButton.disabled=false}
  });
 }
@@ -658,7 +708,7 @@ async function renderAudit(){
   auditCursors.length=auditPage+1;
   if(more)auditCursors.push(page.at(-1));
   root.innerHTML=v43Table(auditHeaders,page.map(r=>[
-   v43Time(r.created_at),v43Label(r.kind),storeName(r.store),r.code,employeeName(r.employee_names),r.reference
+   v43Time(r.created_at),v43Label(r.kind),storeName(r.store),r.code,employeeCaption(r),r.reference
   ].map(esc).concat(renderAuditDetails(r))))+
    v4Pager('audit',auditPage,more);
   applyLanguage();
@@ -693,11 +743,11 @@ function exportAudit(button){
  const headers=exportHeaders([['Timestamp','التوقيت','时间'],['Operation','العملية','操作'],
   ['Warehouse','المخزن','仓库'],['Material code','كود الصنف','物料编码'],['Employee','المنفّذ','员工'],
   ['Reference','المرجع','参考编号'],['Quantity','الكمية','数量'],['Previous balance','الرصيد السابق','变动前余额'],
-  ['New balance','الرصيد الجديد','变动后余额'],['Details','التفاصيل','详情']]);
+  ['New balance','الرصيد الجديد','变动后余额'],['Details','التفاصيل','详情'],['Employee role','الدور','角色']]);
  return exportPages(button,'Audit',headers,cursor=>fetchAudit(filters,cursor),r=>{
   const details=auditDetails(r);
-  return [r.created_at,r.kind,r.store,r.code,employeeName(r.employee_names),r.reference,
-   details.quantity??'',details.posted_balance_before??'',details.posted_balance_after??'',JSON.stringify(details)];
+  return [r.created_at,r.kind,r.store,r.code,employeeCaption(r),r.reference,
+   details.quantity??'',details.posted_balance_before??'',details.posted_balance_after??'',JSON.stringify(details),r.employee_role];
  });
 }
 function exportCard(button){
@@ -708,7 +758,7 @@ function exportCard(button){
   ['English name','الاسم الإنجليزي','英语名称'],['Chinese name','الاسم الصيني','中文名称'],...movementColumns]);
  return exportPages(button,'Item card',headers,
   (_,offset)=>v4Rpc('warehouse_v43_card_filtered',{p_code:item.code,p_store:item.store,p_offset:offset,...filters}),
-  r=>[item.nameAr,item.nameEn,item.nameZh,...movementExportRow({...fromMoveRow(r),before:r.balance_before,after:r.balance_after})]);
+  r=>[item.nameAr,item.nameEn,item.nameZh,...movementExportRow({...fromMoveRow(r),before:r.balance_before,after:r.balance_after,balanceBasis:'reconstructed_business_date'})]);
 }
 document.getElementById('auditFilters').addEventListener('submit',event=>{
  event.preventDefault();
@@ -733,15 +783,15 @@ function movementBadge(m){
  return '<strong class="wms-change-'+esc(kind)+'">'+esc(v43Label(kind))+'</strong>';
 }
 function movementDetails(m){
- const details=[['القسم',m.department],['الوردية',m.shift],['اسم المورد',m.supplier],
-  ['رقم أمر الشراء (PO)',m.po],['السبب',m.reason],['المرجع',m.reference]];
+ const details=[['المرجع الداخلي',m.internalReference],['مرجع خارجي (اختياري)',m.externalReference],['الجرد',m.countTransaction],['ملاحظات',m.notes],['القسم',m.department],['الوردية',m.shift],['اسم المورد',m.supplier],
+  ['رقم أمر الشراء (PO)',m.po],['السبب',adjustmentReason(m.reason)],['المرجع',m.reference]];
  return '<details class="wms-details"><summary>'+esc(tr('عرض'))+'</summary><dl>'+
-  details.filter(([,value])=>value).map(([key,value])=>'<dt>'+esc(tr(key))+'</dt><dd>'+esc(tr(value))+'</dd>').join('')+
+  details.filter(([,value])=>value).map(([key,value])=>'<dt>'+esc(tr(key))+'</dt><dd>'+(key==='المرجع الداخلي'||key==='الجرد'?copiedValue(value):esc(tr(value)))+'</dd>').join('')+
   (m.originalId?'<dt>'+esc(tr('العكس'))+'</dt><dd>'+esc(movementClassification(m))+'</dd>':'')+'</dl></details>';
 }
 function renderAuditDetails(row){
  const record=auditDetails(row);
- if(row.kind==='access_changed'){
+ if(row.kind==='access_changed'||row.kind==='employee_name_changed'){
   const roles={admin:'مسؤول',storekeeper:'أمين مخزن'};
   const state=value=>value?[employeeName(value.names),tr(roles[value.role]||''),value.scope==='all'?tr('كل المخازن'):storeName(value.scope),
    tr(value.active?'نشط':'غير نشط')].join(' · '):'—';
@@ -758,7 +808,7 @@ function renderAuditDetails(row){
 }
 function auditDetails(row){
  const details=row.details||{};
- if(row.kind==='access_changed'){
+ if(row.kind==='access_changed'||row.kind==='employee_name_changed'){
   const state=member=>member&&({role:member.role,scope:member.warehouse_scope,active:member.active,names:member.employee_names});
   return {before:state(details.before),after:state(details.after)};
  }
@@ -818,13 +868,15 @@ const movementColumns=[
  ['Work date','تاريخ العمل','业务日期'],['Timestamp','التوقيت','时间'],
  ['Correction reason','سبب التصحيح','更正原因'],['Count reference','مرجع الجرد','盘点参考'],
  ['Department','القسم','部门'],['Supplier','المورد','供应商'],['PO number','أمر الشراء','采购订单'],
- ['Balance before','الرصيد قبل الحركة','变动前余额'],['Balance after','الرصيد بعد الحركة','变动后余额']
+ ['Balance before','الرصيد قبل الحركة','变动前余额'],['Balance after','الرصيد بعد الحركة','变动后余额'],
+ ['Internal reference','المرجع الداخلي','内部编号'],['External reference','مرجع خارجي','外部参考'],['Count reference','مرجع الجرد','盘点编号'],
+ ['Notes','ملاحظات','备注'],['Employee role','الدور','角色'],['Balance basis','أساس الرصيد','余额来源']
 ];
 function exportHeaders(columns){return columns.map(column=>column.join(' / '))}
 function movementExportRow(m){
  return [m.id,m.originalId,m.reversalId,String(m.code),employeeName(m.employee),movementClassification(m),signedQuantity(m),
   m.kind,m.type,m.store,itemByCode(m.code)?.unit||'',m.date,m.createdAt,m.reason,m.reference,m.department,m.supplier,m.po,
-  m.before===null||m.before===undefined?'':Number(m.before),m.after===null||m.after===undefined?'':Number(m.after)];
+  m.before==null?'':Number(m.before),m.after==null?'':Number(m.after),m.internalReference,m.externalReference,m.countTransaction,m.notes,m.employeeRole,m.balanceBasis];
 }
 function exportSheet(name,headers,rows,scope=access.scope){
  return {name,header:4,rows:[['REF WMS',name],['Extracted UTC / وقت التصدير / 导出时间',new Date().toISOString()],
@@ -832,7 +884,7 @@ function exportSheet(name,headers,rows,scope=access.scope){
 }
 function movementFilters(){
  return currentPage==='movements'?{p_store:document.getElementById('moveStoreFilter').value,
-  p_type:document.getElementById('moveTypeFilter').value,p_query:document.getElementById('moveSearch').value}:{};
+  p_type:document.getElementById('moveTypeFilter').value,p_query:document.getElementById('moveSearch').value,...enhancementFilters()}:{};
 }
 function exportMovementExcel(){
  const filters=movementFilters();
@@ -876,6 +928,283 @@ document.getElementById('cardFilters').addEventListener('submit',event=>{
  event.preventDefault();cardPage=0;renderCard();
 });
 
+const materialColumns=[
+ ['code','الكود','Material code','物料编码'],['name_ar','الاسم بالعربية','Arabic description','阿拉伯语名称'],
+ ['name_en','الاسم بالإنجليزية','English description','英语名称'],['name_zh','الاسم بالصينية','Chinese description','中文名称'],
+ ['store','المخزن','Warehouse','仓库'],['unit','الوحدة','Unit','单位'],
+ ['beginning','رصيد بداية الفترة','Beginning balance','期初余额'],['opening','الرصيد الافتتاحي','Opening movements','期初变动'],
+ ['receipts','استلام','Receipts','入库'],['issues','صرف','Issues','出库'],['reversals','صافي العكس','Net reversals','冲销净额'],
+ ['positive_adjustments','التسويات الموجبة','Positive adjustments','盘盈调整'],['negative_adjustments','التسويات السالبة','Negative adjustments','盘亏调整'],
+ ['closing','رصيد الإقفال','Closing balance','期末余额'],['last_receipt','آخر استلام','Last receipt','最近入库'],
+ ['last_issue','آخر صرف','Last issue','最近出库'],['last_movement','آخر حركة','Last movement','最近变动'],
+ ['last_operational','آخر حركة تشغيلية','Last operational movement','最近业务变动'],['movement_status','الحالة','Status','状态']
+];
+const reportLabels={
+ inquiry:['استعلام الأصناف','Material inquiry','物料查询'],reconciliation:['مطابقة المخزون','Stock reconciliation','库存对账'],
+ zero:['الأصناف بدون رصيد','Zero stock','零库存'],slow:['الأصناف بطيئة الحركة','Slow-moving stock','慢动库存'],
+ last:['آخر حركة','Last movement','最近变动'],ranking:['ترتيب الاستهلاك','Consumption ranking','消耗排名'],
+ daily:['النشاط اليومي','Daily activity','每日活动'],discrepancies:['فروق الجرد','Count discrepancies','盘点差异'],
+ department:['استهلاك الأقسام','Department consumption','部门消耗'],warehouse:['ملخص المخازن','Warehouse summaries','仓库汇总']
+};
+for(const [,ar,en,zh] of materialColumns){I18N.en[ar]=en;I18N.zh[ar]=zh}
+for(const [ar,en,zh] of Object.values(reportLabels)){I18N.en[ar]=en;I18N.zh[ar]=zh}
+for(const [ar,en,zh] of [
+ ['دون سجل حركات','No movement history','无变动历史'],['لا حركة تشغيلية حديثة','No recent operational movements','近期无业务变动'],
+ ['أكواد الأصناف','Material codes','物料编码'],['افصل الأكواد بفاصلة أو سطر جديد','Separate codes by comma or line break','用逗号或换行分隔编码'],
+ ['المرجع الداخلي','Internal reference','内部编号'],['مرجع خارجي (اختياري)','External reference (optional)','外部参考（可选）'],
+ ['يُخصص المرجع عند الاعتماد','Reference assigned at confirmation','确认时分配编号'],['ملاحظات','Notes','备注'],
+ ['اختر سبب التسوية','Select adjustment reason','选择调整原因'],['عجز في الجرد','Physical count shortage','盘亏'],
+ ['زيادة في الجرد','Physical count surplus','盘盈'],['فرق رصيد افتتاحي','Opening balance discrepancy','期初余额差异'],
+ ['فرق بين SAP والجرد','SAP versus physical inventory discrepancy','SAP 与盘点差异'],['مواد تالفة','Damaged materials','物料损坏'],
+ ['خطأ في تسجيل سابق','Previous recording discrepancy','前次记录差异'],['أخرى','Other','其他'],
+ ['إذا عرفت الحركة الخاطئة، اعكسها من بطاقة الصنف.','Reverse an identifiable incorrect movement from its Stock Card.','如果能确定错误变动，请在物料卡中冲销。'],
+ ['الفترات المخزنية','Inventory periods','库存期间'],['مراجعة الفترة','Review period','审核期间'],
+ ['إقفال الفترة','Close period','关闭期间'],['إعادة فتح','Reopen','重新开启'],['سبب إعادة الفتح','Reopening reason','重新开启原因'],
+ ['تعديل الصنف','Edit material','编辑物料'],['نشط','Active','启用'],['غير نشط','Inactive','停用'],
+ ['طباعة المستند','Print document','打印单据'],['نسخ','Copy','复制'],['تم النسخ','Copied','已复制'],
+ ['حركات حسب تاريخ العمل','Movements by business date','按业务日期统计'],
+ ['الفترة مقفلة','The inventory period is closed','库存期间已关闭'],
+ ['لا يمكن تسجيل تاريخ مستقبلي','Future-dated movements are not allowed','不能登记未来日期'],
+ ['يوجد رصيد افتتاحي لهذا الصنف','An opening movement already exists','该物料已有期初记录'],
+ ['الصنف غير نشط','The material is inactive','物料已停用'],
+ ['تعديل بيانات الصنف','Material details changed','物料资料变更'],['تغيير حالة الصنف','Material activation changed','物料状态变更'],
+ ['تغيير اسم الموظف','Employee name changed','员工姓名变更'],['تم إقفال الفترة','Period closed','期间已关闭'],
+ ['تم فتح الفترة','Period reopened','期间已重新开启'],['تعذر الاتصال. راجع الشبكة وحاول مجددًا.','Connection failed. Check your network and retry.','连接失败，请检查网络后重试。']
+]){I18N.en[ar]=en;I18N.zh[ar]=zh}
+const countReasons=[['shortage','عجز في الجرد'],['surplus','زيادة في الجرد'],['opening','فرق رصيد افتتاحي'],
+ ['sap','فرق بين SAP والجرد'],['damaged','مواد تالفة'],['recording','خطأ في تسجيل سابق'],['other','أخرى']];
+const auditLabels432={item_changed:'تعديل بيانات الصنف',item_activation:'تغيير حالة الصنف',employee_name_changed:'تغيير اسم الموظف',
+ period_closed:'تم إقفال الفترة',period_reopened:'تم فتح الفترة'};
+Object.assign(auditKinds,auditLabels432);
+
+function copiedValue(value){
+ return value?'<span class="wms-copy-value">'+esc(value)+'</span> <button type="button" class="btn small" data-copy="'+esc(value)+'">'+esc(tr('نسخ'))+'</button>':'—';
+}
+function employeeCaption(record){
+ return employeeName(record.employee||record.employee_names,Boolean(record.actorId||record.created_by))+
+  (record.employeeRole||record.employee_role?' · '+tr((record.employeeRole||record.employee_role)==='admin'?'مسؤول':'أمين مخزن'):'');
+}
+function adjustmentReason(value){
+ return tr(countReasons.find(([key])=>key===value)?.[1]||value||'');
+}
+function movementError(error,fallback){
+ const key=Object.keys(movementErrors).find(key=>String(error?.message||'').includes(key));
+ return key?tr(movementErrors[key]):cloudErrorText(error,fallback);
+}
+const movementErrors={PERIOD_CLOSED:'الفترة مقفلة',FUTURE_MOVEMENT_DATE:'لا يمكن تسجيل تاريخ مستقبلي',
+ OPENING_ALREADY_POSTED:'يوجد رصيد افتتاحي لهذا الصنف',MATERIAL_INACTIVE:'الصنف غير نشط'};
+
+function enhancementFilters(){
+ const text=document.getElementById('advancedCodes').value;
+ return {p_codes:parseCodes(text),p_from:document.getElementById('advancedFrom').value||null,
+  p_to:document.getElementById('advancedTo').value||null};
+}
+function parseCodes(value){
+ const codes=[...new Set(String(value||'').split(/[\n\r,،\t]+/).map(code=>code.trim()).filter(Boolean))];
+ return codes.length?codes:null;
+}
+async function movementPage(filters,cursor,limit){
+ const advanced=filters.p_codes||filters.p_from||filters.p_to||filters.p_discrepancies;
+ const args={...filters,p_before_created:cursor?.created_at||null,p_before_id:cursor?.id||null,p_limit:limit};
+ if(advanced)return v4Rpc('warehouse_v432_movements',{...args,p_store:args.p_store==='all'?null:args.p_store,p_type:args.p_type==='all'?null:args.p_type});
+ const {p_codes,p_from,p_to,...old}=args;
+ return v4Rpc('warehouse_v4_movements',old);
+}
+async function reconcileLegacy(moves){
+ const codes=[...new Set(moves.filter(m=>m.before==null||m.after==null).map(m=>m.code))];
+ for(let offset=0;offset<codes.length;offset+=50){
+  const batch=codes.slice(offset,offset+50);
+  const lookup=await v4Rpc('warehouse_v432_running_balances',{p_codes:batch});
+  for(const m of moves){
+   if(lookup[m.id]&&(m.before==null||m.after==null)){
+    [m.before,m.after]=lookup[m.id];
+    m.balanceBasis='reconstructed_business_date';
+   }
+  }
+ }
+ return moves;
+}
+function openMaterialEditor(code){
+ const item=itemByCode(code);
+ if(!item||!isAdmin()||!canStore(item.store))return;
+ const fields=[['ar','الاسم بالعربية',item.nameAr],['en','الاسم بالإنجليزية',item.nameEn],['zh','الاسم بالصينية',item.nameZh]];
+ const body=fields.map(([lang,label,value])=>'<label class="field"><span>'+label+'</span><input name="'+lang+
+  '" maxlength="160" value="'+esc(value)+'" '+(lang==='ar'?'required':'')+'></label>').join('')+
+  '<label><input name="active" type="checkbox" '+(item.active!==false?'checked':'')+'> نشط</label>';
+ openModal(tr('تعديل الصنف'),code+' · '+storeName(item.store)+' · '+unitName(item.unit),body,tr('حفظ'),async fd=>{
+  await v4Rpc('warehouse_v432_update_item',{p_code:code,p_store:item.store,p_ar:fd.get('ar'),p_en:fd.get('en'),p_zh:fd.get('zh'),p_active:fd.has('active')});
+  closeModal();catalogDirty=true;await loadCloudData(true,code);
+ });
+}
+function printMovement(m){
+ const host=document.getElementById('printMovement');
+ const item=itemByCode(m.code)||{};
+ const fields=[['المرجع الداخلي',m.internalReference],['مرجع خارجي (اختياري)',m.externalReference],
+  ['الكود',m.code],['الصنف',itemNameFor(item)],['المخزن',storeName(m.store)],['الوحدة',unitName(item.unit)],
+  ['الحركة',v43Label(m.kind==='normal'?m.type:m.kind)],['الكمية',signedQuantity(m)],['التاريخ',formatDate(m.date)],
+  ['التوقيت',v43Time(m.createdAt)],['المنفّذ',employeeCaption(m)],['السبب',adjustmentReason(m.reason)],
+  ['ملاحظات',m.notes],['المرجع',m.countTransaction],['Original movement ID',m.originalId]];
+ host.innerHTML='<h1>REF WMS</h1><dl>'+fields.filter(([,v])=>v!==null&&v!==undefined&&v!=='').map(([k,v])=>
+  '<dt>'+esc(tr(k))+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl>';
+ window.print();
+}
+
+const inventoryPageSize=50;
+let inventorySequence=0,inventoryPage=0,inventoryCursors=[null],inventoryFilters=null,inventoryView=[];
+const reportForm=document.getElementById('inventoryFilters');
+reportForm.elements.mode.innerHTML=Object.entries(reportLabels).map(([value,[label]])=>
+ '<option value="'+value+'">'+esc(label)+'</option>').join('');
+function readInventoryFilters(){
+ const fd=new FormData(reportForm);
+ return {mode:fd.get('mode'),codes:parseCodes(fd.get('codes')),search:fd.get('search').trim()||null,
+  store:fd.get('store')||null,source:fd.get('source')||null,from:fd.get('from')||null,to:fd.get('to')||null,days:Number(fd.get('days'))||90};
+}
+function reportColumns(mode){
+ if(mode==='daily')return [['day','التاريخ'],['store','المخزن'],['opening','الرصيد الافتتاحي'],['receipts','استلام'],
+  ['issues','صرف'],['reversals','العكس'],['positive_adjustments','التسويات الموجبة'],['negative_adjustments','التسويات السالبة'],['total','عدد الحركات']];
+ if(mode==='ranking'||mode==='department')return [['rank','الترتيب'],['code','الكود'],['name_ar','الاسم بالعربية'],
+  ['name_en','الاسم بالإنجليزية'],['name_zh','الاسم بالصينية'],['store','المخزن'],['unit','الوحدة'],
+  ...(mode==='department'?[['department','القسم']]:[]),['quantity','الكمية'],['issues','عدد حركات الصرف']];
+ if(mode==='discrepancies')return [['code','الكود'],['store','المخزن'],['movement_date','التاريخ'],['expected_balance','الرصيد المسجل'],
+  ['physical_count','العد الفعلي'],['delta','الفرق'],['correction_reason','السبب'],['transaction_reference','المرجع الداخلي'],
+  ['physical_count_reference','الجرد'],['external_reference','مرجع خارجي (اختياري)'],['notes','ملاحظات'],['employee','المنفّذ']];
+ if(mode==='warehouse')return [['store','المخزن'],['unit','الوحدة'],['code','الكود'],['quantity','الرصيد']];
+ return materialColumns;
+}
+async function reportPageData(f,offset,cursor,limit){
+ if(f.from&&f.to&&f.from>f.to)throw Error('INVALID_DATE_RANGE');
+ if(f.mode==='reconciliation'&&(!f.from||!f.to))throw Error('DATE_RANGE_REQUIRED');
+ if(f.mode==='warehouse'){
+  const rows=['main','plastic'].filter(store=>canStore(store)&&(!f.store||f.store===store))
+   .flatMap(store=>unitTotals(store).map(row=>({...row,store})));
+  return rows.slice(offset,offset+limit);
+ }
+ if(f.mode==='discrepancies'){
+  const page=await movementPage({p_codes:f.codes,p_query:f.search,p_store:f.store,p_from:f.from,p_to:f.to,p_discrepancies:true},cursor,limit);
+  return page.map(r=>({...r,delta:r.movement_type==='out'?-r.quantity:r.quantity,employee:employeeCaption(r)}));
+ }
+ if(['daily','ranking','department'].includes(f.mode))return v4Rpc('warehouse_v432_activity',{
+  p_mode:f.mode,p_store:f.store,p_from:f.from,p_to:f.to,p_codes:f.codes,p_offset:offset,p_limit:limit
+ });
+ return v4Rpc('warehouse_v432_inventory',{p_mode:f.mode,p_codes:f.codes,p_search:f.search,p_store:f.store,p_source:f.source,
+  p_from:f.mode==='reconciliation'?f.from:null,p_to:f.mode==='zero'?null:f.to,p_days:f.days,p_after_store:cursor?.store||null,
+  p_after_code:cursor?.code||null,p_limit:limit});
+}
+function reportValue(row,key){
+ if(key==='store')return storeName(row.store);
+ if(key==='unit')return unitName(row.unit);
+ if(key==='correction_reason')return adjustmentReason(row[key]);
+ if(key==='movement_status')return tr(({no_history:'دون سجل حركات',no_recent_operational:'لا حركة تشغيلية حديثة'})[row[key]]||'');
+ if(key==='department')return tr(row[key]||'');
+ return row[key]??'';
+}
+function inventoryRow(row,columns){
+ return columns.map(([key])=>{
+  const value=reportValue(row,key);
+  if(key==='code'&&value)return '<button type="button" class="btn small code" data-card="'+esc(value)+'">'+esc(value)+'</button> '+copiedValueButton(value);
+  if(key.endsWith('_reference'))return copiedValue(value);
+  return esc(value);
+ });
+}
+function copiedValueButton(value){
+ return '<button type="button" class="btn small" data-copy="'+esc(value)+'">'+esc(tr('نسخ'))+'</button>';
+}
+async function renderInventory(f=inventoryFilters||readInventoryFilters()){
+ if(currentPage!=='reports'||!access)return;
+ const seq=++inventorySequence,epoch=sessionEpoch,root=document.getElementById('inventoryResults');
+ root.innerHTML='<p role="status">'+esc(tr('جار المزامنة'))+'</p>';
+ try{
+  const rows=await reportPageData(f,inventoryPage*inventoryPageSize,inventoryCursors[inventoryPage],inventoryPageSize+1);
+  if(seq!==inventorySequence||epoch!==sessionEpoch||currentPage!=='reports')return;
+  const columns=reportColumns(f.mode),page=rows.slice(0,inventoryPageSize),hasMore=rows.length>inventoryPageSize;
+  inventoryView=page;
+  inventoryCursors.length=inventoryPage+1;
+  if(hasMore)inventoryCursors.push(page.at(-1));
+  root.innerHTML=(page.length?v43Table(columns.map(c=>c[1]),page.map(r=>inventoryRow(r,columns))):
+   '<p>'+esc(tr('لا توجد أصناف مطابقة'))+'</p>')+v4Pager('inventory',inventoryPage,hasMore);
+  applyLanguage();
+ }catch(error){
+  if(seq===inventorySequence&&epoch===sessionEpoch)root.textContent=error.message==='DATE_RANGE_REQUIRED'?tr('اختر تاريخ بداية ونهاية الفترة'):tr('تعذر تحميل بيانات المخازن.');
+ }
+}
+function resetInventory(){
+ inventoryPage=0;inventoryCursors=[null];inventoryFilters=readInventoryFilters();
+ renderInventory();
+}
+async function exportInventory(button){
+ if(button.disabled||!access)return;
+ const f=inventoryFilters||readInventoryFilters(),columns=reportColumns(f.mode),epoch=sessionEpoch;
+ const header=columns.map(([,ar,en,zh])=>[en||I18N.en[ar]||ar,ar,zh||I18N.zh[ar]||ar].join(' / '));
+ let offset=0,cursor=null,rows=[],part=1;
+ button.disabled=true;
+ try{
+  for(;;){
+   const fetched=await reportPageData(f,offset,cursor,101),page=fetched.slice(0,100);
+   if(epoch!==sessionEpoch||!access)return;
+   rows.push(...page.map(r=>columns.map(([key])=>reportValue(r,key))));
+   if(rows.length>=10000||fetched.length<=100){
+    if(rows.length||part===1){
+     const book=exportSheet('Inventory '+f.mode,header,rows,f.store||access.scope);
+     book.rows[0]=['REF WMS',f.mode,f.from||'—',f.to||'—'];
+     download(RefWmsXlsx.create([book]),'REF-WMS-'+f.mode+'-'+today()+'-'+part+++'.xlsx');
+    }
+    rows=[];
+   }
+   if(fetched.length<=100)break;
+   cursor=page.at(-1);offset+=page.length;
+  }
+ }catch(error){toast('تعذر تحميل بيانات المخازن.',true)}
+ finally{button.disabled=false}
+}
+async function openPeriods(){
+ if(!canManage())return;
+ const {data:periods,error}=await supabaseClient.from('warehouse_v432_periods').select('*').order('closed_at',{ascending:false}).limit(100);
+ if(error)return toast('تعذر تحميل بيانات المخازن.',true);
+ const headers=['المخزن','من تاريخ','إلى تاريخ','التوقيت','المنفّذ','إجراء'];
+ const rows=periods.map(r=>[storeName(r.store),r.from_date,r.to_date,v43Time(r.closed_at),employeeName(r.employee_names)].map(esc)
+  .concat(r.reopened_at?esc(tr('تم فتح الفترة')):'<button class="btn" type="button" data-reopen="'+esc(r.id)+'">'+esc(tr('إعادة فتح'))+'</button>'));
+ const body=v43Table(headers,rows)+
+  '<div class="form-grid"><label class="field"><span>المخزن</span><select name="store"><option value="main">المخزن الرئيسي</option><option value="plastic">مخزن البلاستيك</option></select></label>'+
+  '<label class="field"><span>من تاريخ</span><input name="from" type="date" required></label><label class="field"><span>إلى تاريخ</span><input name="to" type="date" required></label></div>'+
+  '<p id="periodReview" role="status"></p><button class="btn primary" type="button" id="periodClose" disabled>إقفال الفترة</button>';
+ let reviewed=null;
+ openModal(tr('الفترات المخزنية'),tr('حركات حسب تاريخ العمل'),body,tr('مراجعة الفترة'),async fd=>{
+  const args={p_store:fd.get('store'),p_from:fd.get('from'),p_to:fd.get('to')};
+  const snapshot=await v4Rpc('warehouse_v432_period_review',args);
+  reviewed={...args,p_signature:snapshot.signature};
+  document.getElementById('periodReview').textContent=fmt(snapshot.count)+' '+tr('عدد الحركات');
+  document.getElementById('periodClose').disabled=false;
+ });
+ const form=document.getElementById('modalForm');
+ form.addEventListener('input',()=>{reviewed=null;form.querySelector('#periodClose').disabled=true;form.querySelector('#periodReview').textContent=''});
+ form.querySelector('#periodClose').onclick=async event=>{
+  if(!reviewed)return;
+  const button=event.currentTarget;
+  button.disabled=true;
+  try{await v4Rpc('warehouse_v432_close_period',reviewed);closeModal();toast('تم إقفال الفترة');await openPeriods()}
+  catch(error){toast(movementError(error,'تعذر تسجيل الحركة في السحابة.'),true)}
+ };
+ for(const button of form.querySelectorAll('[data-reopen]'))button.onclick=()=>{
+  openModal(tr('إعادة فتح'),'', '<label class="field"><span>سبب إعادة الفتح</span><textarea name="reason" maxlength="500" required></textarea></label>',tr('تأكيد'),async fd=>{
+   await v4Rpc('warehouse_v432_reopen_period',{p_id:button.dataset.reopen,p_reason:fd.get('reason')});
+   closeModal();toast('تم فتح الفترة');await openPeriods();
+  });
+ };
+}
+reportForm.addEventListener('submit',event=>{event.preventDefault();resetInventory()});
+reportForm.elements.mode.addEventListener('change',resetInventory);
+document.getElementById('inventoryExport').addEventListener('click',event=>exportInventory(event.currentTarget));
+document.addEventListener('click',async event=>{
+ const copy=event.target.closest('[data-copy]');
+ if(copy){try{await navigator.clipboard.writeText(copy.dataset.copy);toast('تم النسخ')}catch(error){toast('تعذر الاتصال. راجع الشبكة وحاول مجددًا.',true)}}
+ const print=event.target.closest('[data-print-movement]');
+ if(print&&cardRows.has(print.dataset.printMovement))printMovement(cardRows.get(print.dataset.printMovement));
+ const material=event.target.closest('[data-edit-material]');
+ if(material)openMaterialEditor(material.dataset.editMaterial);
+ const jump=event.target.closest('[data-inventory-mode]');
+ if(jump){reportForm.elements.mode.value=jump.dataset.inventoryMode;inventoryFilters=null;inventoryPage=0;inventoryCursors=[null];setPage('reports')}
+});
+
 initializeCloud();
 })();
 </script>
@@ -884,5 +1213,5 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
 </script>
-</body>
+<section id="printMovement"></section></body>
 </html>

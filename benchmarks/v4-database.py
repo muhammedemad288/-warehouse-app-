@@ -18,7 +18,7 @@ sql(f"select public.warehouse_set_user('{B}','storekeeper','main',true)",A)
 sql(f"set request.jwt.claim.sub='{A}';insert into public.warehouse_movements(code,store,movement_type,quantity,movement_date,department,created_at,request_id,supplier_name,po_number) select 'MAT-'||lpad((((i-1)%10000)+1)::text,5,'0'),'main',case when ((i-1)/10000)%2=0 then 'in' else 'out' end,case when ((i-1)/10000)%2=0 then 100 else 1 end,current_date-((i-1)/10000)%365,case when ((i-1)/10000)%2=1 then '{DEPARTMENT}' end,now()-((1000000-i)*interval '1 second'),gen_random_uuid(),case when ((i-1)/10000)%2=0 then 'Supplier A' end,case when ((i-1)/10000)%2=0 then 'PO-'||i end from generate_series(1,1000000)i;insert into public.warehouse_movements(code,store,movement_type,quantity,movement_date,shift) values ('PLASTIC','plastic','in',50,current_date,'Day');analyze public.warehouse_movements;")
 subprocess.run(['psql','-X','-v','ON_ERROR_STOP=1','-f','supabase/v4_performance.sql'],check=True)
 if V43:
- for file in ['v41_stock_export','v42_excel_import','v43_release','v43_employee_reporting','v43_audit_activity']:
+ for file in ['v41_stock_export','v42_excel_import','v43_release','v43_employee_reporting','v43_audit_activity','v432_controls','v432_reporting']:
   subprocess.run(['psql','-X','-v','ON_ERROR_STOP=1','-f','supabase/'+file+'.sql'],check=True)
 sql("analyze public.warehouse_stock_balances;analyze public.warehouse_movements;")
 assert sql("select count(*) from (select code,store,sum(case when movement_type='out' then -quantity else quantity end) quantity from public.warehouse_movements group by code,store except select code,store,quantity from public.warehouse_stock_balances)t")=='0'
@@ -55,6 +55,8 @@ print('V4_DB_RESULT '+json.dumps(dict(items=10001,movements=1000001,initial_ms=m
 
 if V43:
  queries={
+  'inventory_reconciliation':"public.warehouse_v432_inventory(p_from=>current_date-20,p_to=>current_date,p_limit=>101)",
+  'multiple_codes':"public.warehouse_v432_inventory(p_codes=>array['MAT-00001','MAT-00100','MAT-10000'])",
   'card':"public.warehouse_v43_card_filtered('MAT-00001','main')",
   'audit':"public.warehouse_v43_audit()",
   'report':"public.warehouse_v4_reports()",

@@ -98,11 +98,16 @@ jobs:
               assert book['Movements'].freeze_panes=='A5' and book['Movements'].auto_filter.ref
               card=openpyxl.load_workbook('/tmp/ref-wms-final-card.xlsx')['Item card']
               row,=list(card.iter_rows(min_row=5,values_only=True))
-              assert row[6]==code and row[-2:]==(120,115)
+              assert row[6]==code and row[21:23]==(120,115)
               data=json.loads(Path('/tmp/ref-wms-final-data.json').read_text())
               assert data['kind']=='application-data-export'
               events=[r for r in data['movements'] if r['code']==code]
               assert len(events)==4 and sum(r['signedQuantity'] for r in events)==115
               assert any(r['kind']=='item_added' and r['code']==code for r in data['auditEvents'])
               print('PASS: CSV, Excel and JSON reconcile to 115, retaining employee snapshots, leading zeros and safe formulas')
+              code432=Path('/tmp/ref-wms-432-code').read_text()
+              report=openpyxl.load_workbook('/tmp/ref-wms-432-reconciliation.xlsx')['Inventory reconciliation']
+              row,=[r for r in report.iter_rows(min_row=5,values_only=True) if r[0]==code432]
+              assert row[6:14]==(1000,0,500,300,50,10,20,1240)
+              print('PASS: V4.3.2 reconciliation workbook and complete ledger close at 1240')
           PY

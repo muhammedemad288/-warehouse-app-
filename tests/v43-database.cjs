@@ -33,6 +33,8 @@ async function run(partial) {
   await file('supabase/v43_release.sql');
   await file('supabase/v43_employee_reporting.sql');
   await file('supabase/v43_audit_activity.sql');
+  await file('supabase/v432_controls.sql');
+  await file('supabase/v432_reporting.sql');
   assert.deepEqual(await balance(),before);
   await db.exec('set role authenticated');
   const rpc = async (expression, params = []) => (await sql('select '+expression+' as result',params))[0].result;
@@ -72,6 +74,7 @@ async function run(partial) {
   assert.equal(card.find(r=>r.id===original).employee_names.en,'Ahmed');
   const filtered=await rpc("public.warehouse_v43_card_filtered('0001','main',p_kind=>'out',p_query=>'Ahmed')");
   assert.equal(filtered.length,1);
+  assert.match(filtered[0].transaction_reference,/^ISS-\d{8}-\d{4,}$/);
   assert.equal(filtered[0].balance_before,10);
   assert.equal(filtered[0].balance_after,9);
   const reversalPage=await rpc("public.warehouse_v4_movements('main','reversal')");

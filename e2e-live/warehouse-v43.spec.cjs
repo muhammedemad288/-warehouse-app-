@@ -281,3 +281,92 @@ test('V4.3 employee snapshots and 100 - 30 + 50 - 5 reconciliation',async({page,
   await setNames(previous.employee_names);
  }
 });
+
+test('V4.3.2 references, reconciliation and period integrity',async({page,request})=>{
+ test.setTimeout(120000);
+ const admin=await authenticate(request,process.env.TEST_EMAIL),keeper=await authenticate(request,process.env.TEST_KEEPER_EMAIL);
+ const call=(name,data,error)=>rpc(request,admin,name,data,error);
+ const code='000'+BigInt('0x'+randomUUID().replaceAll('-','').slice(0,18)).toString();
+ const other='V432-'+randomUUID().slice(0,12);
+ const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo'}).format(new Date());
+ const prior=new Date(Date.parse(date+'T00:00Z')-86400000).toISOString().slice(0,10);
+ const future=new Date(Date.parse(date+'T00:00Z')+86400000).toISOString().slice(0,10);
+ const record=(type,qty,extra={},error=null)=>call('record_warehouse_movement_v21',{
+  p_code:code,p_store:'main',p_type:type,p_quantity:qty,p_movement_date:date,p_department:type==='out'?'التغليف':null,
+  p_shift:null,p_request_id:randomUUID(),p_supplier_name:type==='in'?'TEST only':null,p_po_number:type==='in'?'000432':null,...extra
+ },error);
+ const count=async(qty,reason)=>{
+  const preview=await call('warehouse_v43_preview_counts',{p_rows:[{code,store:'main',physical_count:String(qty),reason}]});
+  expect(preview.errors).toEqual([]);
+  return call('warehouse_v43_confirm_counts',{p_batch:randomUUID(),p_rows:preview.rows});
+ };
+ await call('warehouse_v42_import_items',{p_preview:false,p_rows:[
+  {code,name_ar:'تجربة مطابقة',name_en:'Reconciliation demo',name_zh:'对账测试',source:'local',unit:'count'},
+  {code:other,name_ar:'صنف صفري',source:'local',unit:'count'}
+ ]});
+ await record('opening',1000,{p_movement_date:prior});
+ await record('opening',2,{},'OPENING_ALREADY_POSTED');
+ await record('in',1,{p_movement_date:future},'FUTURE_MOVEMENT_DATE');
+ const sharedRequest=randomUUID();
+ const first=await record('in',500,{p_request_id:sharedRequest});
+ expect(await record('in',500,{p_request_id:sharedRequest})).toBe(first);
+ await Promise.all([record('out',250),record('out',50).then(id=>call('warehouse_v43_correct',{
+  p_code:code,p_store:'main',p_reason:'TEST reversal',p_request:randomUUID(),p_original:id
+ }))]);
+ const down=await count(1230,'shortage'),up=await count(1240,'surplus');
+ expect(down.references[0].transaction_reference).toMatch(/^ADJ-\d{8}-\d{4,}$/);
+ expect(up.references[0].count_reference).toMatch(/^CNT-\d{8}-\d{4,}$/);
+ const matching=await count(1240,'recording');
+ expect(matching.references[0].transaction_reference).toBeNull();
+ expect(matching.references[0].count_reference).toMatch(/^CNT-/);
+ const reconciliation=(await call('warehouse_v432_inventory',{p_codes:[code,other],p_from:date,p_to:date,p_mode:'reconciliation'}))
+  .find(row=>row.code===code);
+ expect(reconciliation).toMatchObject({beginning:1000,opening:0,receipts:500,issues:300,reversals:50,negative_adjustments:20,positive_adjustments:10,closing:1240});
+ const historical=await call('warehouse_v432_inventory',{p_codes:[code],p_to:prior});
+ expect(historical[0].closing).toBe(1000);
+ for(const mode of ['zero','slow'])expect((await call('warehouse_v432_inventory',{p_codes:[other],p_mode:mode}))[0].movement_status).toBe('no_history');
+ const card=await call('warehouse_v43_card_filtered',{p_code:code,p_store:'main'});
+ const references=card.map(row=>row.transaction_reference);
+ expect(new Set(references).size).toBe(card.length);
+ expect(card[0].balance_after).toBe(1240);
+ expect((await call('warehouse_v432_movements',{p_query:references[0],p_codes:[code]}))[0].id).toBe(card[0].id);
+ const report=await call('warehouse_v432_activity',{p_mode:'department',p_codes:[code],p_from:date,p_to:date});
+ expect(report[0].quantity).toBe(250);
+ await call('warehouse_v432_update_item',{p_code:code,p_store:'main',p_ar:'تجربة مطابقة',p_en:'Reconciliation demo',p_zh:'对账测试',p_active:false});
+ await record('out',1,{},'MATERIAL_INACTIVE');
+ expect((await call('warehouse_v432_inventory',{p_codes:[code]}))[0]).toMatchObject({active:false,closing:1240});
+ await rpc(request,keeper,'warehouse_v432_update_item',{p_code:code,p_store:'main',p_ar:'TEST',p_en:null,p_zh:null,p_active:true},'NOT_AUTHORIZED');
+ await call('warehouse_v432_update_item',{p_code:code,p_store:'main',p_ar:'تجربة مطابقة',p_en:'Reconciliation demo',p_zh:'对账测试',p_active:true});
+ const periodDate=new Date(Date.UTC(1900+Math.floor(Math.random()*50),0,1)+Math.floor(Math.random()*360)*86400000).toISOString().slice(0,10);
+ const scope={p_store:'main',p_from:periodDate,p_to:periodDate};
+ const review=await call('warehouse_v432_period_review',scope);
+ const closed=await call('warehouse_v432_close_period',{...scope,p_signature:review.signature});
+ try {
+  await record('out',1,{p_movement_date:periodDate},'PERIOD_CLOSED');
+  await call('warehouse_v432_reopen_period',{p_id:closed,p_reason:''},'REOPEN_REASON_REQUIRED');
+ }finally{await call('warehouse_v432_reopen_period',{p_id:closed,p_reason:'TEST exercise completed'});}
+ const events=await call('warehouse_v43_audit',{p_reference:closed});
+ expect(events.map(row=>row.kind)).toEqual(['period_reopened','period_closed']);
+ await page.route('**/*',route=>{
+  const origin=new URL(route.request().url()).origin;
+  return [new URL(app).origin,base].includes(origin)?route.continue():route.abort();
+ });
+ await page.goto(app);
+ await page.locator('#authLanguageSelect').selectOption('en');
+ await page.locator('#loginEmail').fill(process.env.TEST_EMAIL);
+ await page.locator('#loginPassword').fill(process.env.TEST_PASSWORD);
+ await page.locator('#loginButton').click();
+ await expect(page.locator('#appShell')).toBeVisible();
+ await page.locator('[data-page=reports]:visible').first().click();
+ const form=page.locator('#inventoryFilters');
+ await form.locator('[name=mode]').selectOption('reconciliation');
+ await form.locator('[name=codes]').fill(code+'\n'+other);
+ await form.locator('[name=from]').fill(date);
+ await form.locator('[name=to]').fill(date);
+ await form.locator('button[type=submit]').click();
+ await expect(page.locator('#inventoryResults tbody tr').filter({hasText:code})).toContainText('1240');
+ const download=page.waitForEvent('download');
+ await page.locator('#inventoryExport').click();
+ await (await download).saveAs('/tmp/ref-wms-432-reconciliation.xlsx');
+ writeFileSync('/tmp/ref-wms-432-code',code);
+});
