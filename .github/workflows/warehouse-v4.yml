@@ -1,7 +1,7 @@
 name: Warehouse V4 isolated verification
 on:
   push:
-    branches: [v4-ref-wms-release]
+    branches: [v4-ref-wms-release, v43-inventory-control]
     paths: ['index.html','tests/**','supabase/**','benchmarks/**','.github/workflows/warehouse-v4.yml']
 permissions:
   contents: read
@@ -39,6 +39,8 @@ jobs:
           SQL
       - run: psql -X -v ON_ERROR_STOP=1 -f supabase/v21_permissions.sql
       - run: python3 benchmarks/v4-database.py
+        env:
+          REF_WMS_BENCH_RELEASE: ${{ github.ref_name == 'v43-inventory-control' && '43' || '42' }}
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 7
@@ -48,6 +50,10 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false @playwright/test@1.56.1
+      - if: github.ref_name == 'v43-inventory-control'
+        run: |
+          npm install --no-save --package-lock=false @electric-sql/pglite @playwright/test@1.56.1
+          node tests/v43-database.cjs
       - run: npx playwright install --with-deps chromium
       - run: |
           python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/warehouse-http.log 2>&1 &

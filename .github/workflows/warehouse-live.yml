@@ -1,11 +1,14 @@
 name: REF WMS V4 live isolated verification
 on:
   push:
-    branches: [v42-excel-import]
-    paths: ['.github/workflows/warehouse-live.yml', 'e2e-live/warehouse-live.spec.cjs', 'e2e-live/warehouse-import.spec.cjs', 'index.html', 'ref-wms-import.js']
+    branches: [v42-excel-import, v43-inventory-control]
+    paths: ['.github/workflows/warehouse-live.yml', 'e2e-live/warehouse-live.spec.cjs', 'e2e-live/warehouse-import.spec.cjs', 'index.html', 'ref-wms-import.js', 'supabase/v43_release.sql', 'e2e-live/warehouse-v43.spec.cjs']
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ref-wms-live-test
+  cancel-in-progress: false
 jobs:
   live:
     runs-on: ubuntu-24.04
@@ -56,6 +59,8 @@ jobs:
           python3 -m http.server 8766 --bind 127.0.0.1 --directory /tmp/warehouse-live >/tmp/live-http.log 2>&1 &
           cp recovery-link.js ref-wms-icon.svg ref-wms-xlsx.js ref-wms-import.js /tmp/warehouse-live/
           npx playwright test e2e-live/warehouse-live.spec.cjs e2e-live/warehouse-import.spec.cjs --workers=1
+      - if: github.ref_name == 'v43-inventory-control'
+        run: npx playwright test e2e-live/warehouse-v43.spec.cjs --workers=1
       - run: pip install openpyxl==3.1.5
       - name: Verify downloaded Excel contents
         run: |
