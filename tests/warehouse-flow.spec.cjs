@@ -60,9 +60,9 @@ test('isolated UI workflow: auth, item, receive, retry, issue, reports and logou
  }
  await movement('in',100);
  await expect.poll(()=>requests.length).toBe(1);await expect(page.locator('#modalForm button[type=submit]')).toBeEnabled();
- await page.locator('#modalForm button[type=submit]').click();await expect(page.locator('#modalForm')).toHaveCount(0);await expect(page.locator('#mainQty')).toHaveText('100');
+ await page.locator('#modalForm button[type=submit]').click();await expect(page.locator('#modalForm')).toHaveCount(0);await expect(page.locator('#mainQty')).toHaveText('100 pcs');
  expect(requests[0].p_request_id).toBe(requests[1].p_request_id);expect(requests[0].p_supplier_name).toBe('Supplier A');expect(requests[0].p_po_number).toBe('PO-001');expect(moves).toHaveLength(1);
- await movement('out',30);await expect(page.locator('#modalForm')).toHaveCount(0);await expect(page.locator('#mainQty')).toHaveText('70');expect(overviewRequests.some(q=>q.p_catalog===false&&q.p_codes?.length===1&&q.p_codes[0]==='TEST-001')).toBeTruthy();await expect(page.locator('#v3Activity .v3-bar.out').last()).toHaveAttribute('title',/: 1$/);
+ await movement('out',30);await expect(page.locator('#modalForm')).toHaveCount(0);await expect(page.locator('#mainQty')).toHaveText('70 pcs');expect(overviewRequests.some(q=>q.p_catalog===false&&q.p_codes?.length===1&&q.p_codes[0]==='TEST-001')).toBeTruthy();await expect(page.locator('#v3Activity .v3-bar.out').last()).toHaveAttribute('title',/: 1$/);
  await movement('out',71);await expect.poll(()=>requests.length).toBe(4);await expect(page.locator('#modalForm')).toBeVisible();await expect(page.locator('#modalForm button[type=submit]')).toBeEnabled();expect(moves).toHaveLength(2);
  await page.locator('#modalForm [data-close]').click();
  await page.locator('[data-page=stock]:visible').first().click();await expect(page.locator('#stockTable tbody tr')).toContainText('70');

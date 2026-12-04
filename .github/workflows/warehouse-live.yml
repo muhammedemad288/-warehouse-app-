@@ -2,7 +2,7 @@ name: REF WMS V4 live isolated verification
 on:
   push:
     branches: [v42-excel-import, v43-inventory-control]
-    paths: ['.github/workflows/warehouse-live.yml', 'e2e-live/warehouse-live.spec.cjs', 'e2e-live/warehouse-import.spec.cjs', 'index.html', 'ref-wms-import.js', 'supabase/v43_release.sql', 'e2e-live/warehouse-v43.spec.cjs']
+    paths: ['.github/workflows/warehouse-live.yml', 'e2e-live/warehouse-live.spec.cjs', 'e2e-live/warehouse-import.spec.cjs', 'index.html', 'ref-wms-import.js', 'supabase/v43_release.sql', 'e2e-live/warehouse-v43.spec.cjs', 'tests/**']
   workflow_dispatch:
 permissions:
   contents: read
