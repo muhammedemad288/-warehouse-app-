@@ -72,7 +72,7 @@ test('V4.3 live corrections, immutable ledger, atomic counts and scoped access',
  await expect(page.locator('#cardBody')).toContainText('70');
  const reverseButton=page.locator('[data-reverse="'+out+'"]');
  await reverseButton.click();
- await page.locator('[name=reason]').fill('CI reversal');
+ await page.locator('#modalForm [name=reason]').fill('CI reversal');
  await page.locator('#modalForm [type=submit]').click();
  await expect(page.locator('#modalForm')).toBeVisible();
  await page.locator('#modalForm [type=checkbox]').check();
@@ -105,9 +105,9 @@ test('V4.3 live corrections, immutable ledger, atomic counts and scoped access',
  await move('in',1,date,keeperRpc,'NOT_AUTHORIZED');
 
  await page.locator('[data-action=adjust]:visible').click();
- await page.locator('[name=physical_count]').fill('95');
- await page.locator('[name=reference]').fill(code+'-ui');
- await page.locator('[name=reason]').fill('Matched count from card');
+ await page.locator('#modalForm [name=physical_count]').fill('95');
+ await page.locator('#modalForm [name=reference]').fill(code+'-ui');
+ await page.locator('#modalForm [name=reason]').fill('Matched count from card');
  await expect(page.locator('#countConfirm')).toBeDisabled();
  await page.locator('#modalForm [type=submit]').click();
  await expect(page.locator('#countPreview')).toContainText('95');
@@ -123,7 +123,7 @@ test('V4.3 live corrections, immutable ledger, atomic counts and scoped access',
    [code,'main',95,'00019','Excel matched'],[code+'-missing','main',1,'00020','Excel invalid']]};
   return Array.from(new Uint8Array(await RefWmsXlsx.create([sheet]).arrayBuffer()));
  },{code});
- await page.locator('[name=file]').setInputFiles({name:'count.xlsx',
+ await page.locator('#modalForm [name=file]').setInputFiles({name:'count.xlsx',
   mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(file)});
  await expect(page.locator('#countPreview')).toContainText('ITEM_NOT_FOUND');
  await expect(page.locator('#countPreview')).toContainText('00019');
