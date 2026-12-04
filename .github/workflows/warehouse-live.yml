@@ -65,6 +65,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import os,openpyxl
+          from pathlib import Path
           code='LIVE-'+os.environ['GITHUB_RUN_ID']+'-'+os.environ['GITHUB_RUN_ATTEMPT']
           for role,balance,sheets in [('admin',70,['Total Stock','Main Warehouse','Plastic Warehouse']),('keeper',60,['Total Stock','Main Warehouse'])]:
               w=openpyxl.load_workbook('/tmp/ref-wms-'+role+'.xlsx')
@@ -72,4 +73,13 @@ jobs:
               rows=[r for r in w['Total Stock'].iter_rows(min_row=5,values_only=True) if r[0]==code]
               assert len(rows)==1 and rows[0][10]==balance and rows[0][8]==100 and rows[0][9]==100-balance
               print('PASS: '+role+' downloaded workbook, correct sheets and ledger balance '+str(balance))
+          if os.environ['GITHUB_REF_NAME']=='v43-inventory-control':
+              code=Path('/tmp/ref-wms-v43-code').read_text()
+              book=openpyxl.load_workbook('/tmp/ref-wms-v43.xlsx')
+              for sheet in ('Total Stock','Main Warehouse'):
+                  row,= [r for r in book[sheet].iter_rows(min_row=5,values_only=True) if r[0]==code]
+                  assert (row[7],row[8],row[9],row[10],row[11],row[12])==(0,100,31,95,31,-5),row
+                  assert row[10]==row[7]+row[8]-row[9]+row[11]+row[12]
+              assert not any(r[0]==code for r in book['Plastic Warehouse'].iter_rows(min_row=5,values_only=True))
+              print('PASS: V4.3 downloaded workbook reconciles with separate reversal and adjustment columns')
           PY

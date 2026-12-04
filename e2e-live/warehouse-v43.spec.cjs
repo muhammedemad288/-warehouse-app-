@@ -1,5 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { randomUUID } = require('node:crypto');
+const { writeFileSync } = require('node:fs');
 
 const base = 'https://yddvphitzvqfspfkpmxq.supabase.co';
 const key = 'sb_publishable_RTwlCgrGHkJ1k0qSKDibPg_FVBzlOZK';
@@ -112,9 +113,21 @@ test('V4.3 live corrections, immutable ledger, atomic counts and scoped access',
  await page.locator('#modalForm [type=submit]').click();
  await expect(page.locator('#countPreview')).toContainText('95');
  await expect(page.locator('#countConfirm')).toBeEnabled();
+ let firstPayload;
+ await page.route('**/rpc/warehouse_v43_confirm_counts',async route=>{
+  firstPayload=route.request().postDataJSON();
+  const saved=await route.fetch();
+  expect(saved.ok()).toBeTruthy();
+  await route.abort('failed');
+ },{times:1});
  await page.locator('#countConfirm').focus();
  await page.keyboard.press('Enter');
+ await expect(page.locator('#countStatus')).toContainText('Posting failed');
+ const retry=page.waitForRequest(r=>r.url().endsWith('/rpc/warehouse_v43_confirm_counts'));
+ await page.locator('#countConfirm').click();
+ expect((await retry).postDataJSON()).toEqual(firstPayload);
  await expect(page.locator('#modalForm')).toHaveCount(0);
+ expect((await adminRpc('warehouse_v43_audit',{p_reference:code+'-ui'}))).toHaveLength(1);
 
  await page.locator('[data-page=stock]:visible').first().click();
  await page.locator('[data-action=count]:visible').click();
@@ -136,6 +149,12 @@ test('V4.3 live corrections, immutable ledger, atomic counts and scoped access',
  expect(stock.opening+stock.receiving-stock.issuing+stock.reversals+stock.adjustments).toBe(stock.balance);
  expect(stock.reversals).toBe(31);
  expect(stock.adjustments).toBe(-5);
+ await page.locator('[data-action=stock-xlsx]:visible').click();
+ const workbook=page.waitForEvent('download');
+ await page.locator('#modalForm [type=submit]').click();
+ await (await workbook).saveAs('/tmp/ref-wms-v43.xlsx');
+ writeFileSync('/tmp/ref-wms-v43-code',code);
+ await page.locator('#modalForm [data-close]').click();
  const reportToday=await adminRpc('warehouse_v4_reports',{p_from:yesterday,p_to:date,p_limit:101});
  expect(reportToday.details.some(row=>row.code===code)).toBeFalsy();
  const historicalStock=(await adminRpc('warehouse_v41_stock_export',{p_as_of:yesterday})).rows.find(row=>row.code===code);
