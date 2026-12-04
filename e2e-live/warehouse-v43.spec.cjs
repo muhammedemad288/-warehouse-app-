@@ -15,7 +15,8 @@ async function authenticate(request,email) {
 }
 async function rpc(request,session,name,data={},error=null) {
  const response=await request.post(base+'/rest/v1/rpc/'+name,{headers:session.headers,data});
- const result=await response.json();
+ const body=await response.text();
+ const result=body?JSON.parse(body):null;
  if(error) {
   expect(response.ok()).toBeFalsy();
   expect(result.message).toContain(error);
@@ -102,6 +103,33 @@ test('V4.3 live corrections, immutable ledger, atomic counts and scoped access',
  await keeperRpc('warehouse_v43_preview_counts',{p_rows:[draft(95)]},'NOT_AUTHORIZED');
  await keeperRpc('warehouse_v43_confirm_counts',{p_batch:randomUUID(),p_rows:good.rows},'NOT_AUTHORIZED');
  await move('in',1,date,keeperRpc,'NOT_AUTHORIZED');
+
+ await page.locator('[data-action=adjust]:visible').click();
+ await page.locator('[name=physical_count]').fill('95');
+ await page.locator('[name=reference]').fill(code+'-ui');
+ await page.locator('[name=reason]').fill('Matched count from card');
+ await expect(page.locator('#countConfirm')).toBeDisabled();
+ await page.locator('#modalForm [type=submit]').click();
+ await expect(page.locator('#countPreview')).toContainText('95');
+ await expect(page.locator('#countConfirm')).toBeEnabled();
+ await page.locator('#countConfirm').focus();
+ await page.keyboard.press('Enter');
+ await expect(page.locator('#modalForm')).toHaveCount(0);
+
+ await page.locator('[data-page=stock]:visible').first().click();
+ await page.locator('[data-action=count]:visible').click();
+ const file=await page.evaluate(async ({code})=>{
+  const sheet={name:'Count',rows:[['code','store','physical_count','reference','reason'],
+   [code,'main',95,'00019','Excel matched'],[code+'-missing','main',1,'00020','Excel invalid']]};
+  return Array.from(new Uint8Array(await RefWmsXlsx.create([sheet]).arrayBuffer()));
+ },{code});
+ await page.locator('[name=file]').setInputFiles({name:'count.xlsx',
+  mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(file)});
+ await expect(page.locator('#countPreview')).toContainText('ITEM_NOT_FOUND');
+ await expect(page.locator('#countPreview')).toContainText('00019');
+ await expect(page.locator('#countConfirm')).toBeDisabled();
+ await expect(page.locator('#countErrors')).toBeVisible();
+ await page.locator('#modalForm [data-close]').click();
 
  const stock=(await adminRpc('warehouse_v41_stock_export')).rows.find(row=>row.code===code);
  expect(stock.balance).toBe(95);
