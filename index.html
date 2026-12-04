@@ -1015,7 +1015,7 @@ function parseCodes(value){
  return codes.length?codes:null;
 }
 async function movementPage(filters,cursor,limit){
- const advanced=filters.p_codes||filters.p_from||filters.p_to||filters.p_discrepancies;
+ const advanced=filters.p_codes||filters.p_from||filters.p_to||filters.p_discrepancies||/^(REC|ISS|ADJ|REV|CNT|OPN)-\d{8}-\d{4,}$/i.test(String(filters.p_query||'').trim());
  const args={...filters,p_before_created:cursor?.created_at||null,p_before_id:cursor?.id||null,p_limit:limit};
  if(advanced)return v4Rpc('warehouse_v432_movements',{...args,p_store:args.p_store==='all'?null:args.p_store,p_type:args.p_type==='all'?null:args.p_type});
  const {p_codes,p_from,p_to,...old}=args;

@@ -369,4 +369,8 @@ test('V4.3.2 references, reconciliation and period integrity',async({page,reques
  await page.locator('#inventoryExport').click();
  await (await download).saveAs('/tmp/ref-wms-432-reconciliation.xlsx');
  writeFileSync('/tmp/ref-wms-432-code',code);
+ await page.locator('[data-page=movements]:visible').first().click();
+ await page.locator('#moveSearch').fill(references[0]);
+ await expect(page.locator('#movesTable tbody tr')).toHaveCount(1);
+ await expect(page.locator('#movesTable tbody tr')).toContainText(references[0]);
 });

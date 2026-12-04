@@ -36,10 +36,15 @@ async function run(partial) {
   await file('supabase/v432_controls.sql');
   await file('supabase/v432_reporting.sql');
   await file('supabase/v432_hardening.sql');
+  await file('supabase/v432_query_plans.sql');
   assert.deepEqual(await balance(),before);
   assert.equal((await sql('select count(*)::integer as count from public.warehouse_movements where transaction_reference is null'))[0].count,0);
   await db.exec('set role authenticated');
   const rpc = async (expression, params = []) => (await sql('select '+expression+' as result',params))[0].result;
+  const migratedOpening=(await rpc("public.warehouse_v432_movements(p_codes=>array['0001'],p_type=>'opening')"))[0];
+  assert.match(migratedOpening.transaction_reference,/^OPN-\d{8}-\d{4,}$/);
+  assert.equal(migratedOpening.posted_balance_before,null);
+  assert.deepEqual((await rpc("public.warehouse_v432_running_balances(array['0001'])"))[migratedOpening.id],[0,10]);
   const draft = [{code:'0001',store:'main',physical_count:'9',reference:'0004',reason:'check',row:7}];
   const preview = rows => rpc('public.warehouse_v43_preview_counts($1)',[JSON.stringify(rows)]);
   const confirm = (batch,rows) => rpc('public.warehouse_v43_confirm_counts($1,$2)',[batch,JSON.stringify(rows)]);
