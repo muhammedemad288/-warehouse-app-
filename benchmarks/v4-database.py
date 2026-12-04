@@ -18,7 +18,7 @@ sql(f"select public.warehouse_set_user('{B}','storekeeper','main',true)",A)
 sql(f"set request.jwt.claim.sub='{A}';insert into public.warehouse_movements(code,store,movement_type,quantity,movement_date,department,created_at,request_id,supplier_name,po_number) select 'MAT-'||lpad((((i-1)%10000)+1)::text,5,'0'),'main',case when ((i-1)/10000)%2=0 then 'in' else 'out' end,case when ((i-1)/10000)%2=0 then 100 else 1 end,current_date-((i-1)/10000)%365,case when ((i-1)/10000)%2=1 then '{DEPARTMENT}' end,now()-((1000000-i)*interval '1 second'),gen_random_uuid(),case when ((i-1)/10000)%2=0 then 'Supplier A' end,case when ((i-1)/10000)%2=0 then 'PO-'||i end from generate_series(1,1000000)i;insert into public.warehouse_movements(code,store,movement_type,quantity,movement_date,shift) values ('PLASTIC','plastic','in',50,current_date,'Day');analyze public.warehouse_movements;")
 subprocess.run(['psql','-X','-v','ON_ERROR_STOP=1','-f','supabase/v4_performance.sql'],check=True)
 if V43:
- for file in ['v41_stock_export','v42_excel_import','v43_release','v43_employee_reporting','v43_audit_activity','v432_controls','v432_reporting']:
+ for file in ['v41_stock_export','v42_excel_import','v43_release','v43_employee_reporting','v43_audit_activity','v432_controls','v432_reporting','v432_hardening']:
   subprocess.run(['psql','-X','-v','ON_ERROR_STOP=1','-f','supabase/'+file+'.sql'],check=True)
 sql("analyze public.warehouse_stock_balances;analyze public.warehouse_movements;")
 assert sql("select count(*) from (select code,store,sum(case when movement_type='out' then -quantity else quantity end) quantity from public.warehouse_movements group by code,store except select code,store,quantity from public.warehouse_stock_balances)t")=='0'
@@ -83,3 +83,20 @@ if V43:
     p95_ms=round(times[math.ceil(len(times)*.95)-1],1) if times else None,
     bytes_median=statistics.median(size for ms,size in observations) if observations else None)),flush=True)
   assert not errors
+
+if V43:
+ confirmations=[]
+ for sample in range(9):
+  start=time.perf_counter()
+  response=sql('''select public.warehouse_v43_confirm_counts(gen_random_uuid(),(
+   public.warehouse_v43_preview_counts((select jsonb_agg(jsonb_build_object(
+    'code',code,'store',store,'reason','Benchmark matched count','physical_count',quantity))
+    from (select code,store,quantity from public.warehouse_stock_balances where store='main'
+     order by code limit 500)b))->'rows'))''',A)
+  assert json.loads(response)['matches']==500
+  confirmations.append(((time.perf_counter()-start)*1000,len(response.encode())))
+ durations=sorted(t for t,_ in confirmations)
+ print('V43_DB_RESULT '+json.dumps(dict(operation='confirm_500_matched',attempts=9,errors=0,
+  median_ms=round(statistics.median(durations),1),p95_ms=round(durations[math.ceil(len(durations)*.95)-1],1),
+  bytes_median=statistics.median(n for _,n in confirmations))),flush=True)
+ assert sql('select count(*)=count(distinct transaction_reference) from public.warehouse_movements')=='t'

@@ -35,7 +35,9 @@ async function run(partial) {
   await file('supabase/v43_audit_activity.sql');
   await file('supabase/v432_controls.sql');
   await file('supabase/v432_reporting.sql');
+  await file('supabase/v432_hardening.sql');
   assert.deepEqual(await balance(),before);
+  assert.equal((await sql('select count(*)::integer as count from public.warehouse_movements where transaction_reference is null'))[0].count,0);
   await db.exec('set role authenticated');
   const rpc = async (expression, params = []) => (await sql('select '+expression+' as result',params))[0].result;
   const draft = [{code:'0001',store:'main',physical_count:'9',reference:'0004',reason:'check',row:7}];
@@ -76,6 +78,7 @@ async function run(partial) {
   assert.equal(filtered.length,1);
   assert.match(filtered[0].transaction_reference,/^ISS-\d{8}-\d{4,}$/);
   assert.equal(filtered[0].balance_before,10);
+  assert.deepEqual((await rpc("public.warehouse_v432_running_balances(array['0001'])"))[original],[10,9]);
   assert.equal(filtered[0].balance_after,9);
   const reversalPage=await rpc("public.warehouse_v4_movements('main','reversal')");
   assert.equal(reversalPage[0].original_movement_type,'out');

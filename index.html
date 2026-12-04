@@ -190,11 +190,11 @@ html[data-theme=dark]{color-scheme:dark;--ink:#e5eef9;--muted:#a5b7cb;--canvas:#
       <button class="btn" type="button" id="auditExport">تحميل Excel</button>
     </div></div>
     <section class="panel">
-      <form class="toolbar" id="auditFilters">
+      <form class="toolbar wms-compact" id="auditFilters">
         <label class="field"><span>من تاريخ</span><input name="from" type="date"></label>
         <label class="field"><span>إلى تاريخ</span><input name="to" type="date"></label>
         <label class="field"><span>المخزن</span><select name="store"><option value="">كل المخازن</option><option value="main">المخزن الرئيسي</option><option value="plastic">مخزن البلاستيك</option></select></label>
-        <label class="field"><span>الحركة</span><select name="kind"><option value="">كل الحركات</option><option value="in">استلام</option><option value="out">صرف</option><option value="opening">الرصيد الافتتاحي</option><option value="reversal">العكس</option><option value="adjustment">التسوية</option><option value="count_matched">جرد مطابق</option><option value="item_added">إضافة صنف</option><option value="access_changed">تغيير الصلاحيات</option></select></label>
+        <label class="field"><span>الحركة</span><select name="kind"><option value="">كل الحركات</option><option value="in">استلام</option><option value="out">صرف</option><option value="opening">الرصيد الافتتاحي</option><option value="reversal">العكس</option><option value="adjustment">التسوية</option><option value="item_changed">تعديل بيانات الصنف</option><option value="item_activation">تغيير حالة الصنف</option><option value="employee_name_changed">تغيير اسم الموظف</option><option value="period_closed">تم إقفال الفترة</option><option value="period_reopened">تم فتح الفترة</option><option value="count_matched">جرد مطابق</option><option value="item_added">إضافة صنف</option><option value="access_changed">تغيير الصلاحيات</option></select></label>
         <label class="field"><span>اسم الموظف</span><input name="actor" type="search"></label>
         <label class="field"><span>المرجع</span><input name="reference" type="search"></label>
         <label class="field"><span>بحث</span><input name="query" type="search"></label>
@@ -270,7 +270,7 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 function today(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}
 function fmt(n){return new Intl.NumberFormat(currentLang==='zh'?'zh-CN':'en-US',{maximumFractionDigits:6}).format(Number(n)||0)}
 function unitName(u){return tr(({count:'عدد',kg:'كجم',g:'جرام',m:'متر',other:'أخرى'})[u]||u||'عدد')}
-function tr(text){const value=String(text??'');return currentLang==='ar'?value:(I18N[currentLang]?.[value]||value)}
+function tr(text){const value=String(text??'')==='Assembly'?'التجميع':String(text??'');return currentLang==='ar'?value:(I18N[currentLang]?.[value]||value)}
 function itemNameFor(i,lang=currentLang){if(!i)return '';const arabic=i.nameAr||i.name||i.nameEn||i.nameZh||'';const names={ar:arabic,en:i.nameEn||arabic,zh:i.nameZh||arabic};return names[lang]||arabic}
 function storeName(store){return tr(STORES[store]||store||'')}
 function formatDate(value){if(!value||!/^\d{4}-\d{2}-\d{2}$/.test(value))return value||'';const [y,m,d]=value.split('-').map(Number);return new Intl.DateTimeFormat(currentLang==='ar'?'ar-EG':currentLang==='zh'?'zh-CN':'en-US',{year:'numeric',month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(y,m-1,d)))}
@@ -294,7 +294,7 @@ function empty(title,desc,action=''){return `<div class="empty"><strong>${esc(ti
 function pillSource(source){const s=SOURCES[source]||{label:'غير محدد',pill:''};return `<span class="pill ${s.pill}">${esc(tr(s.label))}</span>`}
 function moveTypeLabel(type){return tr(type==='in'?'استلام':type==='out'?'صرف':'رصيد افتتاحي')}
 function movePill(type){return `<span class="pill ${type}">${moveTypeLabel(type)}</span>`}
-function movementRow(m,actions=false){const i=itemByCode(m.code)||{};return `<tr><td>${esc(formatDate(m.date))}</td><td>${movementBadge(m)}</td><td>${esc(storeName(m.store))}</td><td><span class="code">${esc(m.code)}</span> ${copiedValueButton(m.code)}</td><td>${esc(itemNameFor(i)||m.name||'')}</td><td>${fmt(signedQuantity(m))} ${esc(unitName(i.unit))}</td><td>${esc(employeeCaption(m))}</td><td>${movementDetails(m)}</td>${actions?'<td>'+movementCorrection(m)+'</td>':''}</tr>`}
+function movementRow(m,actions=false){const i=itemByCode(m.code)||{};return `<tr><td>${esc(formatDate(m.date))}<br>${m.internalReference?esc(m.internalReference):''}</td><td>${movementBadge(m)}</td><td>${esc(storeName(m.store))}</td><td><span class="code">${esc(m.code)}</span> ${copiedValueButton(m.code)}</td><td>${esc(itemNameFor(i)||m.name||'')}</td><td>${fmt(signedQuantity(m))} ${esc(unitName(i.unit))}</td><td>${esc(employeeCaption(m))}</td><td>${movementDetails(m)}</td>${actions?'<td>'+movementCorrection(m)+'</td>':''}</tr>`}
 function renderV3Activity(){const root=document.getElementById('v3Activity');if(!root)return;const days=[];for(let i=6;i>=0;i--){const d=new Date(Date.parse(today()+'T00:00Z')-i*86400000);const key=d.toISOString().slice(0,10);const ms=activity.get(key)||{};days.push({label:new Intl.DateTimeFormat(currentLang==='ar'?'ar-EG':currentLang==='zh'?'zh-CN':'en-US',{weekday:'short',timeZone:'UTC'}).format(d),ins:Number(ms.ins||0),outs:Number(ms.outs||0)})}const max=Math.max(1,...days.flatMap(d=>[d.ins,d.outs]));root.innerHTML=days.map(d=>'<div class="v3-day"><div class="v3-bars"><div class="v3-bar in" style="height:'+(d.ins/max*100)+'%" title="'+esc(tr('استلام')+': '+d.ins)+'"></div><div class="v3-bar out" style="height:'+(d.outs/max*100)+'%" title="'+esc(tr('صرف')+': '+d.outs)+'"></div></div><small>'+esc(d.label)+'</small></div>').join('')}
 function setV3Theme(dark){document.documentElement.dataset.theme=dark?'dark':'light';document.getElementById('themeToggle').setAttribute('aria-pressed',String(dark));try{localStorage.setItem('warehouse_theme_v3',dark?'dark':'light')}catch{}}
 try{setV3Theme(localStorage.getItem('warehouse_theme_v3')==='dark')}catch{}
@@ -580,7 +580,7 @@ async function renderCard(){
   const metrics={balance:'الرصيد الحالي:',opening:'الرصيد الافتتاحي',receipts:'استلام',issues:'صرف',
    reversals:'صافي العكس',adjustments:'صافي التسويات'};
   root.innerHTML='<p>'+[item.nameAr,item.nameEn,item.nameZh,storeName(item.store),unitName(item.unit)].filter(Boolean).map(esc).join(' · ')+'</p>'+
-   metricsGrid(metrics,summary)+
+   metricsGrid(metrics,summary)+'<p class="panel-desc">'+esc(tr('الأرصدة المتحركة محسوبة حسب تاريخ العمل ثم وقت التسجيل ومعرّف الحركة.'))+'</p>'+
    v43Table(['المرجع الداخلي','التاريخ','التوقيت','الحركة','الكمية','الرصيد قبل الحركة','الرصيد بعد الحركة','المنفّذ','بيانات التدقيق','إجراء'],rows)+
    v4Pager('card',cardPage,response.length>100);
   applyLanguage();
@@ -708,8 +708,8 @@ async function renderAudit(){
   auditCursors.length=auditPage+1;
   if(more)auditCursors.push(page.at(-1));
   root.innerHTML=v43Table(auditHeaders,page.map(r=>[
-   v43Time(r.created_at),v43Label(r.kind),storeName(r.store),r.code,employeeCaption(r),r.reference
-  ].map(esc).concat(renderAuditDetails(r))))+
+   v43Time(r.created_at),v43Label(r.kind),storeName(r.store),r.code,employeeCaption(r)
+  ].map(esc).concat(copiedValue(r.reference||r.details?.count_reference)).concat(renderAuditDetails(r))))+
    v4Pager('audit',auditPage,more);
   applyLanguage();
  }catch(error){if(sequence===auditSequence&&epoch===sessionEpoch)root.textContent=tr('تعذر تحميل بيانات المخازن.')}
@@ -746,7 +746,7 @@ function exportAudit(button){
   ['New balance','الرصيد الجديد','变动后余额'],['Details','التفاصيل','详情'],['Employee role','الدور','角色']]);
  return exportPages(button,'Audit',headers,cursor=>fetchAudit(filters,cursor),r=>{
   const details=auditDetails(r);
-  return [r.created_at,r.kind,r.store,r.code,employeeCaption(r),r.reference,
+  return [r.created_at,r.kind,r.store,r.code,employeeCaption(r),r.reference||r.details?.count_reference,
    details.quantity??'',details.posted_balance_before??'',details.posted_balance_after??'',JSON.stringify(details),r.employee_role];
  });
 }
@@ -791,6 +791,15 @@ function movementDetails(m){
 }
 function renderAuditDetails(row){
  const record=auditDetails(row);
+ if(row.kind==='item_changed'||row.kind==='item_activation'){
+  const fields=[['name_ar','الاسم بالعربية'],['name_en','الاسم بالإنجليزية'],['name_zh','الاسم بالصينية'],['active','الحالة']];
+  return '<details class="wms-details"><summary>'+esc(tr('عرض'))+'</summary><dl>'+fields.filter(([key])=>record.before?.[key]!==record.after?.[key]).map(([key,label])=>
+   '<dt>'+esc(tr(label))+'</dt><dd>'+esc(record.before?.[key]??'—')+' → '+esc(record.after?.[key]??'—')+'</dd>').join('')+'</dl></details>';
+ }
+ if(row.kind==='period_closed'||row.kind==='period_reopened'){
+  const period=record.period||record;
+  return '<details><summary>'+esc(tr('عرض'))+'</summary><p>'+esc(period.from_date)+' → '+esc(period.to_date)+'</p><p>'+esc(period.reopen_reason||'')+'</p></details>';
+ }
  if(row.kind==='access_changed'||row.kind==='employee_name_changed'){
   const roles={admin:'مسؤول',storekeeper:'أمين مخزن'};
   const state=value=>value?[employeeName(value.names),tr(roles[value.role]||''),value.scope==='all'?tr('كل المخازن'):storeName(value.scope),
@@ -960,8 +969,10 @@ for(const [ar,en,zh] of [
  ['إذا عرفت الحركة الخاطئة، اعكسها من بطاقة الصنف.','Reverse an identifiable incorrect movement from its Stock Card.','如果能确定错误变动，请在物料卡中冲销。'],
  ['الفترات المخزنية','Inventory periods','库存期间'],['مراجعة الفترة','Review period','审核期间'],
  ['إقفال الفترة','Close period','关闭期间'],['إعادة فتح','Reopen','重新开启'],['سبب إعادة الفتح','Reopening reason','重新开启原因'],
- ['تعديل الصنف','Edit material','编辑物料'],['نشط','Active','启用'],['غير نشط','Inactive','停用'],
+ ['الأيام','Days','天数'],['الترتيب','Rank','排名'],['اختر تاريخ بداية ونهاية الفترة','Select the start and end dates','请选择起止日期'],
+ ['التجميع','Assembly','装配'],['تعديل الصنف','Edit material','编辑物料'],['نشط','Active','启用'],['غير نشط','Inactive','停用'],
  ['طباعة المستند','Print document','打印单据'],['نسخ','Copy','复制'],['تم النسخ','Copied','已复制'],
+ ['الأرصدة المتحركة محسوبة حسب تاريخ العمل ثم وقت التسجيل ومعرّف الحركة.','Running balances are ordered by business date, posting time and movement ID.','连续余额按业务日期、登记时间和变动编号排序。'],
  ['حركات حسب تاريخ العمل','Movements by business date','按业务日期统计'],
  ['الفترة مقفلة','The inventory period is closed','库存期间已关闭'],
  ['لا يمكن تسجيل تاريخ مستقبلي','Future-dated movements are not allowed','不能登记未来日期'],
@@ -1050,13 +1061,13 @@ function printMovement(m){
 }
 
 const inventoryPageSize=50;
-let inventorySequence=0,inventoryPage=0,inventoryCursors=[null],inventoryFilters=null,inventoryView=[];
+let inventorySequence=0,inventoryPage=0,inventoryCursors=[null],inventoryFilters=null;
 const reportForm=document.getElementById('inventoryFilters');
 reportForm.elements.mode.innerHTML=Object.entries(reportLabels).map(([value,[label]])=>
  '<option value="'+value+'">'+esc(label)+'</option>').join('');
 function readInventoryFilters(){
  const fd=new FormData(reportForm);
- return {mode:fd.get('mode'),codes:parseCodes(fd.get('codes')),search:fd.get('search').trim()||null,
+ return {mode:fd.get('mode'),codes:parseCodes(fd.get('codes')),search:String(fd.get('search')||'').trim()||null,
   store:fd.get('store')||null,source:fd.get('source')||null,from:fd.get('from')||null,to:fd.get('to')||null,days:Number(fd.get('days'))||90};
 }
 function reportColumns(mode){
@@ -1117,7 +1128,6 @@ async function renderInventory(f=inventoryFilters||readInventoryFilters()){
   const rows=await reportPageData(f,inventoryPage*inventoryPageSize,inventoryCursors[inventoryPage],inventoryPageSize+1);
   if(seq!==inventorySequence||epoch!==sessionEpoch||currentPage!=='reports')return;
   const columns=reportColumns(f.mode),page=rows.slice(0,inventoryPageSize),hasMore=rows.length>inventoryPageSize;
-  inventoryView=page;
   inventoryCursors.length=inventoryPage+1;
   if(hasMore)inventoryCursors.push(page.at(-1));
   root.innerHTML=(page.length?v43Table(columns.map(c=>c[1]),page.map(r=>inventoryRow(r,columns))):
@@ -1192,7 +1202,20 @@ async function openPeriods(){
  };
 }
 reportForm.addEventListener('submit',event=>{event.preventDefault();resetInventory()});
-reportForm.elements.mode.addEventListener('change',resetInventory);
+function updateReportFilters(){
+ const mode=reportForm.elements.mode.value;
+ const material=['inquiry','reconciliation','zero','slow','last'].includes(mode);
+ const visible={codes:mode!=='warehouse',search:material||mode==='discrepancies',source:material,
+  from:['reconciliation','ranking','department','daily','discrepancies'].includes(mode),
+  to:!['zero','warehouse'].includes(mode),days:mode==='slow'};
+ for(const [key,show] of Object.entries(visible)){
+  const input=reportForm.elements[key];
+  input.closest('label').classList.toggle('hidden',!show);
+  input.disabled=!show;
+ }
+}
+updateReportFilters();
+reportForm.elements.mode.addEventListener('change',()=>{updateReportFilters();resetInventory()});
 document.getElementById('inventoryExport').addEventListener('click',event=>exportInventory(event.currentTarget));
 document.addEventListener('click',async event=>{
  const copy=event.target.closest('[data-copy]');
@@ -1202,7 +1225,7 @@ document.addEventListener('click',async event=>{
  const material=event.target.closest('[data-edit-material]');
  if(material)openMaterialEditor(material.dataset.editMaterial);
  const jump=event.target.closest('[data-inventory-mode]');
- if(jump){reportForm.elements.mode.value=jump.dataset.inventoryMode;inventoryFilters=null;inventoryPage=0;inventoryCursors=[null];setPage('reports')}
+ if(jump){reportForm.elements.mode.value=jump.dataset.inventoryMode;updateReportFilters();inventoryFilters=null;inventoryPage=0;inventoryCursors=[null];setPage('reports')}
 });
 
 initializeCloud();
