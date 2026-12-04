@@ -13,8 +13,8 @@ begin
  end if;
  end loop;
  -- Case insensitive duplicate detection, including existing catalog.
- with a as (select trim(value->>'code') c,ordinality+1 rn from jsonb_array_elements(p_rows) with ordinality), d as (select lower(c) c from a group by lower(c) having count(*)>1)
- select errors||coalesce(jsonb_agg(jsonb_build_object('row',a.rn,'error','DUPLICATE_CODE')),'[]') into errors from a where lower(a.c) in(select c from d) or exists(select 1 from public.warehouse_items i where lower(i.code)=lower(a.c));
+ with a as (select trim(value->>'code') c,ordinality+1 rn from jsonb_array_elements(p_rows) with ordinality), d as (select lower(a.c) c from a group by lower(a.c) having count(*)>1)
+ select errors||coalesce(jsonb_agg(jsonb_build_object('row',a.rn,'error','DUPLICATE_CODE')),'[]') into errors from a where lower(a.c) in(select d.c from d) or exists(select 1 from public.warehouse_items i where lower(i.code)=lower(a.c));
  if jsonb_array_length(errors)>0 or p_preview is distinct from false then return jsonb_build_object('rows',n,'errors',errors,'inserted',0);end if;
  insert into public.warehouse_items(code,name_ar,name_en,name_zh,source,store,unit)
  select trim(v->>'code'),trim(v->>'name_ar'),nullif(trim(v->>'name_en'),''),nullif(trim(v->>'name_zh'),''),v->>'source',case v->>'source' when 'internal' then 'plastic' else 'main' end,coalesce(nullif(v->>'unit',''),'count') from jsonb_array_elements(p_rows) v;
@@ -45,6 +45,7 @@ begin
  if not exists(select 1 from public.warehouse_items i where i.code=c and i.store=st) then raise exception 'ITEM_NOT_IN_SELECTED_WAREHOUSE';end if;
  -- Existing RPC idempotency is per caller. Stable reference must be unique for each source transaction.
  req:=md5('REF-WMS-IMPORT:'||st||':'||ref)::uuid;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('REF-WMS-IMPORT:'||req::text,0));
  if exists(select 1 from public.warehouse_movements m where m.request_id=req and m.created_by is distinct from auth.uid()) then raise exception 'REFERENCE_ALREADY_USED';end if;
  perform public.record_warehouse_movement_v21(c,st,typ,q,dt,dep,sh,req,sup,po);
  exception when others then errors:=errors||jsonb_build_array(jsonb_build_object('row',n+1,'error',left(sqlerrm,180)));end;
