@@ -2,7 +2,7 @@ name: Warehouse V4 isolated verification
 on:
   push:
     branches: [v4-ref-wms-release, v43-inventory-control]
-    paths: ['index.html','tests/**','supabase/**','benchmarks/**','.github/workflows/warehouse-v4.yml']
+    paths: ['index.html','tests/**','e2e-live/**','supabase/**','benchmarks/**','.github/workflows/warehouse-v4.yml']
 permissions:
   contents: read
 jobs:
