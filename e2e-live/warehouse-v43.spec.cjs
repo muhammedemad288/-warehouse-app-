@@ -242,6 +242,8 @@ test('V4.3 employee snapshots and 100 - 30 + 50 - 5 reconciliation',async({page,
   expect(rows[0]).toMatchObject({balance_before:120,balance_after:115,delta:-5});
   const summary=await call('warehouse_v43_card_totals',{p_code:code,p_store:'main'});
   expect(summary).toEqual({opening:100,receipts:50,issues:30,reversals:0,adjustments:-5,balance:115});
+  const report=await call('warehouse_v4_reports',{p_from:date,p_to:date,p_limit:101});
+  expect(report.details.find(row=>row.code===code)).toMatchObject({qty:30,employees:[{en:'Previous operator'}]});
   const audit=await call('warehouse_v43_audit',{p_reference:code+'-count',p_actor:'Current operator'});
   expect(audit[0]).toMatchObject({employee_names:{en:'Current operator'},details:{posted_balance_before:120,posted_balance_after:115}});
   expect((await call('warehouse_v43_card_filtered',{p_code:code,p_store:'main'})).find(row=>row.id===opening).employee_names.en).toBe('Previous operator');
