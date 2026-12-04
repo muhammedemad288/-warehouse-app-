@@ -31,6 +31,7 @@ async function run(partial) {
   const balance = () => sql('select code,quantity from public.warehouse_stock_balances order by code');
   const before = await balance();
   await file('supabase/v43_release.sql');
+  await file('supabase/v43_employee_reporting.sql');
   assert.deepEqual(await balance(),before);
   await db.exec('set role authenticated');
   const rpc = async (expression, params = []) => (await sql('select '+expression+' as result',params))[0].result;
@@ -43,7 +44,9 @@ async function run(partial) {
   const snap = await preview(draft);
   assert.equal(snap.rows[0].row,7);
   assert.equal(snap.rows[0].difference,-1);
+  await rpc("public.warehouse_v43_set_employee($1,'أحمد','Ahmed','艾哈迈德')",[A]);
   const original = await issue();
+  await rpc("public.warehouse_v43_set_employee($1,null,'Ahmed updated',null)",[A]);
   const request = id();
   const reversal = await revert(original,request);
   assert.equal(await revert(original,request),reversal);
@@ -65,6 +68,14 @@ async function run(partial) {
   assert.equal((await confirm(id(),positive.rows)).adjustments,1);
   const card = await rpc("public.warehouse_v43_card('0001','main')");
   assert.equal(card.find(r=>r.id===original).reversal_id,reversal);
+  assert.equal(card.find(r=>r.id===original).employee_names.en,'Ahmed');
+  const filtered=await rpc("public.warehouse_v43_card_filtered('0001','main',p_kind=>'out',p_query=>'Ahmed')");
+  assert.equal(filtered.length,1);
+  assert.equal(filtered[0].balance_before,10);
+  assert.equal(filtered[0].balance_after,9);
+  const reversalPage=await rpc("public.warehouse_v4_movements('main','reversal')");
+  assert.equal(reversalPage[0].original_movement_type,'out');
+  assert.equal(reversalPage[0].employee_names.en,'Ahmed updated');
   const audit = await rpc("public.warehouse_v43_audit(p_kind=>'count_matched')");
   assert.equal(audit.length,1);
   const stock = await rpc("public.warehouse_v41_stock_export()");
@@ -78,6 +89,8 @@ async function run(partial) {
   await assert.rejects(revert(original),/NOT_AUTHORIZED/);
   await assert.rejects(sql('delete from public.warehouse_movements'),/permission denied/);
   await assert.rejects(sql('update public.warehouse_v43_events set kind=kind'),/permission denied/);
+  await assert.rejects(rpc("public.warehouse_v43_set_employee($1,null,'Unauthorized',null)",[B]),/NOT_AUTHORIZED/);
+  assert.equal((await rpc("public.warehouse_v43_card_filtered('0002','plastic')")).length,0);
   await issue();
   await db.close();
   console.log(partial?'partial V4.3 passed':'V4.2 with production constraints passed');

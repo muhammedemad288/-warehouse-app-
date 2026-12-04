@@ -180,3 +180,102 @@ test('V4.3 live corrections, immutable ledger, atomic counts and scoped access',
   await adminRpc('warehouse_set_user',{p_user_id:keeper.id,p_role:'storekeeper',p_scope:'main',p_active:true});
  }
 });
+
+test('V4.3 employee snapshots and 100 - 30 + 50 - 5 reconciliation',async({page,request})=>{
+ test.setTimeout(120000);
+ await page.setViewportSize({width:390,height:844});
+ await page.route('**/*',route=>{
+  const origin=new URL(route.request().url()).origin;
+  return [new URL(app).origin,base].includes(origin)?route.continue():route.abort();
+ });
+ const admin=await authenticate(request,process.env.TEST_EMAIL);
+ const call=(name,args)=>rpc(request,admin,name,args);
+ const previous=(await call('warehouse_v43_employees')).find(row=>row.user_id===admin.id);
+ const code='00'+BigInt('0x'+randomUUID().replaceAll('-','').slice(0,15)).toString();
+ const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo'}).format(new Date());
+ const setNames=(names={})=>call('warehouse_v43_set_employee',{p_user_id:admin.id,p_ar:names.ar||null,p_en:names.en||null,p_zh:names.zh||null});
+ const record=(type,qty,material=code)=>call('record_warehouse_movement_v21',{
+  p_code:material,p_store:'main',p_type:type,p_quantity:qty,p_movement_date:date,p_department:type==='out'?'التغليف':null,
+  p_shift:null,p_request_id:randomUUID(),p_supplier_name:type==='in'?'=@Unsafe test':null,p_po_number:type==='in'?'00042':null
+ });
+ try {
+  await setNames({ar:'اسم قديم',en:'Previous operator',zh:'原操作员'});
+  await call('warehouse_v42_import_items',{p_preview:false,p_rows:[{code,name_ar:'صنف اختبار',name_en:'CI stock card',name_zh:'测试物料',source:'local',unit:'count'}]});
+  const opening=await record('opening',100);
+  await record('out',30);
+  await setNames({ar:'اسم جديد',en:'Current operator',zh:'现操作员'});
+  await record('in',50);
+  const receiptCode='R-'+randomUUID().slice(0,12);
+  await call('warehouse_v42_import_items',{p_preview:false,p_rows:[{code:receiptCode,name_ar:'عكس الاستلام',source:'local',unit:'count'}]});
+  const receipt=await record('in',1,receiptCode);
+  await call('warehouse_v43_correct',{p_code:receiptCode,p_store:'main',p_reason:'Receipt cancellation test',p_request:randomUUID(),p_original:receipt});
+  const receiptMovements=await call('warehouse_v43_card_filtered',{p_code:receiptCode,p_store:'main',p_kind:'reversal'});
+  expect(receiptMovements[0]).toMatchObject({original_movement_type:'in',delta:-1,balance_after:0});
+  await page.goto(app);
+  await page.locator('#authLanguageSelect').selectOption('en');
+  await page.locator('#loginEmail').fill(process.env.TEST_EMAIL);
+  await page.locator('#loginPassword').fill(process.env.TEST_PASSWORD);
+  await page.locator('#loginButton').click();
+  await expect(page.locator('#appShell')).toBeVisible();
+  await page.locator('[data-page=stock]:visible').first().click();
+  await page.locator('#stockSearch').fill(code);
+  await page.locator('[data-card="'+code+'"]').click();
+  await expect(page.locator('#cardBody')).toContainText('120');
+  await expect(page.locator('#cardBody')).toContainText('Previous operator');
+  await expect(page.locator('#cardBody')).toContainText('Current operator');
+  await expect(page.locator('#cardBody')).not.toContainText(admin.id);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await page.locator('[data-action=adjust]:visible').click();
+  const form=page.locator('#modalForm');
+  await form.locator('[name=physical_count]').fill('115');
+  await expect(page.locator('#countDifference')).toHaveText('-5');
+  await expect(page.locator('#countDirection')).toHaveText('Shortage');
+  await form.locator('[name=reference]').fill(code+'-count');
+  await form.locator('[name=reason]').fill('=COUNT');
+  await expect(page.locator('#countConfirm')).toBeDisabled();
+  await form.locator('[type=submit]').click();
+  await expect(page.locator('#countConfirm')).toBeEnabled();
+  await page.locator('#countConfirm').click();
+  await expect(page.locator('#cardBody')).toContainText('115');
+  const rows=await call('warehouse_v43_card_filtered',{p_code:code,p_store:'main',p_kind:'adjustment'});
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({balance_before:120,balance_after:115,delta:-5});
+  const summary=await call('warehouse_v43_card_totals',{p_code:code,p_store:'main'});
+  expect(summary).toEqual({opening:100,receipts:50,issues:30,reversals:0,adjustments:-5,balance:115});
+  const audit=await call('warehouse_v43_audit',{p_reference:code+'-count',p_actor:'Current operator'});
+  expect(audit[0]).toMatchObject({employee_names:{en:'Current operator'},details:{posted_balance_before:120,posted_balance_after:115}});
+  expect((await call('warehouse_v43_card_filtered',{p_code:code,p_store:'main'})).find(row=>row.id===opening).employee_names.en).toBe('Previous operator');
+  await page.locator('#cardFilters [name=kind]').selectOption('adjustment');
+  await page.locator('#cardFilters [type=submit]').click();
+  await expect(page.locator('#cardBody tbody tr')).toHaveCount(1);
+  const card=page.waitForEvent('download');
+  await page.locator('#cardExport').click();
+  await (await card).saveAs('/tmp/ref-wms-final-card.xlsx');
+  await page.locator('#languageSelect').selectOption('zh');
+  await expect(page.locator('#cardBody')).toContainText('现操作员');
+  await page.locator('#languageSelect').selectOption('ar');
+  await expect(page.locator('html')).toHaveAttribute('dir','rtl');
+  await expect(page.locator('#cardBody')).toContainText('اسم جديد');
+  await page.locator('#themeToggle').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+  await page.locator('#languageSelect').selectOption('en');
+  await page.locator('[data-page=movements]:visible').first().click();
+  await page.locator('#moveSearch').fill(code);
+  await expect(page.locator('#movesTable tbody tr')).toHaveCount(4);
+  const csv=page.waitForEvent('download');
+  await page.locator('[data-action=export-csv]:visible').click();
+  await (await csv).saveAs('/tmp/ref-wms-final-movements.csv');
+  const excel=page.waitForEvent('download');
+  await page.locator('[data-action=moves-xlsx]:visible').click();
+  await (await excel).saveAs('/tmp/ref-wms-final-movements.xlsx');
+  await page.locator('[data-page=stock]:visible').first().click();
+  await page.locator('#stockSearch').fill(code);
+  await expect(page.locator('#stockTable tbody tr').first()).toContainText('115');
+  const json=page.waitForEvent('download');
+  await page.locator('[data-action=backup]:visible').click();
+  await (await json).saveAs('/tmp/ref-wms-final-data.json');
+  writeFileSync('/tmp/ref-wms-final-code',code);
+ } finally {
+  await setNames(previous.employee_names);
+ }
+});

@@ -64,7 +64,7 @@ jobs:
       - name: Verify downloaded Excel contents
         run: |
           python3 - <<'PY'
-          import os,openpyxl
+          import csv,json,os,openpyxl
           from pathlib import Path
           code='LIVE-'+os.environ['GITHUB_RUN_ID']+'-'+os.environ['GITHUB_RUN_ATTEMPT']
           for role,balance,sheets in [('admin',70,['Total Stock','Main Warehouse','Plastic Warehouse']),('keeper',60,['Total Stock','Main Warehouse'])]:
@@ -82,4 +82,27 @@ jobs:
                   assert row[10]==row[7]+row[8]-row[9]+row[11]+row[12]
               assert not any(r[0]==code for r in book['Plastic Warehouse'].iter_rows(min_row=5,values_only=True))
               print('PASS: V4.3 downloaded workbook reconciles with separate reversal and adjustment columns')
+              code=Path('/tmp/ref-wms-final-code').read_text()
+              with open('/tmp/ref-wms-final-movements.csv',encoding='utf-8-sig',newline='') as file:
+                  headers,*rows=list(csv.reader(file))
+              assert all(r[3]==code for r in rows)
+              assert sorted(r[5] for r in rows)==sorted(['Opening Balance','Issue','Receipt','Negative Adjustment'])
+              assert sum(float(r[6]) for r in rows)==115
+              assert any(r[13]=="'=COUNT" for r in rows) and any(r[16]=="'=@Unsafe test" for r in rows)
+              book=openpyxl.load_workbook('/tmp/ref-wms-final-movements.xlsx')
+              assert book.sheetnames==['Movements','Adjustments','Reversals','Count discrepancies']
+              xrows=list(book['Movements'].iter_rows(min_row=5))
+              assert len(xrows)==4 and all(r[3].value==code and r[3].data_type=='s' for r in xrows)
+              assert sum(r[6].value for r in xrows)==115
+              assert all(c.data_type!='f' for r in xrows for c in r)
+              assert book['Movements'].freeze_panes=='A5' and book['Movements'].auto_filter.ref
+              card=openpyxl.load_workbook('/tmp/ref-wms-final-card.xlsx')['Item card']
+              row,=list(card.iter_rows(min_row=5,values_only=True))
+              assert row[6]==code and row[-2:]==(120,115)
+              data=json.loads(Path('/tmp/ref-wms-final-data.json').read_text())
+              assert data['kind']=='application-data-export'
+              events=[r for r in data['movements'] if r['code']==code]
+              assert len(events)==4 and sum(r['signedQuantity'] for r in events)==115
+              assert any(r['kind']=='item_added' and r['code']==code for r in data['auditEvents'])
+              print('PASS: CSV, Excel and JSON reconcile to 115, retaining employee snapshots, leading zeros and safe formulas')
           PY
